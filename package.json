@@ -1,0 +1,42 @@
+{
+  "name": "@dbaida/pi-interactive-code-review",
+  "version": "0.1.0",
+  "description": "Pi extension for starting an interactive code review after agent-generated changes.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "code-review"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "validate": "yarn typecheck && yarn lint && prettier --check ."
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@dbaida/eslint-config": "^1.0.0",
+    "@earendil-works/pi-coding-agent": "^0.79.6",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.4",
+    "typebox": "^1.2.16",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "yarn@1.22.22"
+}
