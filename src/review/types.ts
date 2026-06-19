@@ -6,7 +6,6 @@ export type ReviewSettings = {
   autoAskReview: boolean;
   autoOpenBrowser: boolean;
   diffView: "split" | "unified";
-  showHistoricalDiscussions: boolean;
 };
 
 export type ReviewComment = {
@@ -19,9 +18,6 @@ export type ReviewComment = {
   createdAt: string;
   submittedAt?: string;
   resolutionId?: string;
-  sourceReviewId?: string;
-  sourceReviewStatus?: ReviewStatus;
-  canResubmit?: boolean;
 };
 
 export type ReviewResolutionLocation = {

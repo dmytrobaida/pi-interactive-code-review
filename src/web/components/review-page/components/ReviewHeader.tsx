@@ -27,6 +27,15 @@ export const ReviewHeader: FC<ReviewHeaderProps> = ({
         <p className="text-sm text-slate-600">
           Review {review.id} · HEAD {review.headSha.slice(0, 12)} · {review.status}
         </p>
+        <nav className="mt-1 flex gap-3 text-sm">
+          <a className="text-blue-700 hover:underline" href="/reviews">
+            Reviews
+          </a>
+          <a className="text-blue-700 hover:underline" href={`/review/${review.id}/conversation`}>
+            Conversation
+          </a>
+          <span className="font-medium text-slate-700">Files changed</span>
+        </nav>
       </div>
       <div className="flex items-center gap-3">
         <div className="rounded-md border border-slate-300 bg-slate-100 p-1 text-sm">

@@ -19,8 +19,9 @@ export type SubmittedCommentInput = {
 export type CommentSubmissionMode = "ask" | "review";
 
 export type ReviewServerHandlers = {
-  getHistoricalReviews: (review: ReviewRecord, settings: ReviewSettings) => Promise<ReviewRecord[]>;
   getReview: () => ReviewRecord | undefined;
+  getReviewById: (id: string) => Promise<ReviewRecord | undefined>;
+  getReviews: () => Promise<ReviewRecord[]>;
   getSettings: () => Promise<ReviewSettings>;
   submitComments: (comments: SubmittedCommentInput[], mode: CommentSubmissionMode) => Promise<void>;
   approve: () => Promise<void>;
@@ -86,8 +87,30 @@ export class ReviewServer {
     }
   }
 
+  // eslint-disable-next-line max-lines-per-function -- Route registration is easier to audit when kept in one local server setup method.
   private createApp(): Hono {
     const app = new Hono();
+
+    app.get("/api/reviews", async (context) =>
+      context.json({
+        activeReviewId: this.handlers.getReview()?.id,
+        reviews: await this.handlers.getReviews(),
+      }),
+    );
+
+    app.get("/api/reviews/:id", async (context) => {
+      const review = await this.handlers.getReviewById(context.req.param("id"));
+
+      if (review === undefined) {
+        return context.json({ error: "Review not found" }, 404);
+      }
+
+      return context.json({
+        isActive: this.handlers.getReview()?.id === review.id,
+        review,
+        settings: await this.handlers.getSettings(),
+      });
+    });
 
     app.get("/api/review", async (context) => {
       const review = this.handlers.getReview();
@@ -99,7 +122,7 @@ export class ReviewServer {
       const settings = await this.handlers.getSettings();
 
       return context.json({
-        historicalReviews: await this.handlers.getHistoricalReviews(review, settings),
+        isActive: true,
         review,
         settings,
       });
@@ -238,10 +261,6 @@ function parseSettingsUpdate(body: unknown): Partial<ReviewSettings> {
 
   if (body.diffView === "split" || body.diffView === "unified") {
     settings.diffView = body.diffView;
-  }
-
-  if (typeof body.showHistoricalDiscussions === "boolean") {
-    settings.showHistoricalDiscussions = body.showHistoricalDiscussions;
   }
 
   return settings;

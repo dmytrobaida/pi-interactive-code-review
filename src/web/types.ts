@@ -25,7 +25,18 @@ export type DraftComment = {
 };
 
 export type ReviewPayload = {
-  historicalReviews: ReviewRecord[];
+  isActive: boolean;
   review: ReviewRecord;
   settings: ReviewSettings;
+};
+
+export type ReviewDetailPayload = {
+  isActive: boolean;
+  review: ReviewRecord;
+  settings: ReviewSettings;
+};
+
+export type ReviewListPayload = {
+  activeReviewId?: string;
+  reviews: ReviewRecord[];
 };

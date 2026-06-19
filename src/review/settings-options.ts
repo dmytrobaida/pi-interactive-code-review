@@ -11,7 +11,6 @@ export function formatSettingsOptions(settings: ReviewSettings): string[] {
     `autoAskReview: ${String(settings.autoAskReview)}`,
     `autoOpenBrowser: ${String(settings.autoOpenBrowser)}`,
     `diffView: ${settings.diffView}`,
-    `showHistoricalDiscussions: ${String(settings.showHistoricalDiscussions)}`,
   ];
 }
 
@@ -28,7 +27,5 @@ export function toggleSelectedSetting(settings: ReviewSettings, choice: string):
     settings.autoOpenBrowser = !settings.autoOpenBrowser;
   } else if (choice.startsWith("diffView")) {
     settings.diffView = settings.diffView === "split" ? "unified" : "split";
-  } else if (choice.startsWith("showHistoricalDiscussions")) {
-    settings.showHistoricalDiscussions = !settings.showHistoricalDiscussions;
   }
 }

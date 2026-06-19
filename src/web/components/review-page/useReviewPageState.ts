@@ -15,7 +15,6 @@ type ReviewPageState = {
   removeDraft: (draftId: string) => void;
   updateDraft: (draft: DraftComment) => void;
   changeViewType: (nextViewType: ReviewSettings["diffView"]) => void;
-  discussionReview: ReviewRecord;
   fileMetrics: ReturnType<typeof getFileReviewMetrics>;
   globalStats: ReturnType<typeof getGlobalDiffStats>;
   isActionModalOpen: boolean;
@@ -26,7 +25,6 @@ type ReviewPageState = {
 type ReviewPageStateOptions = {
   drafts: DraftComment[];
   files: ReviewFile[];
-  historicalReviews: ReviewRecord[];
   onDraftsChange: DraftsChangeHandler;
   onReload: () => Promise<void>;
   review: ReviewRecord;
@@ -42,13 +40,9 @@ type ReviewPageStateOptions = {
 export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageState {
   const [viewType, setViewType] = useState<ReviewSettings["diffView"]>(options.settings.diffView);
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
-  const discussionReview = useMemo(
-    () => mergeHistoricalDiscussions(options.review, options.historicalReviews),
-    [options.historicalReviews, options.review],
-  );
   const fileMetrics = useMemo(
-    () => getFileReviewMetrics(options.files, options.drafts, discussionReview),
-    [discussionReview, options.drafts, options.files],
+    () => getFileReviewMetrics(options.files, options.drafts, options.review),
+    [options.drafts, options.files, options.review],
   );
   const globalStats = useMemo(() => getGlobalDiffStats(options.files), [options.files]);
 
@@ -81,7 +75,6 @@ export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageS
     addDraft,
     askDraft,
     changeViewType,
-    discussionReview,
     fileMetrics,
     globalStats,
     isActionModalOpen,
@@ -90,31 +83,4 @@ export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageS
     updateDraft,
     viewType,
   };
-}
-
-function mergeHistoricalDiscussions(
-  review: ReviewRecord,
-  historicalReviews: ReviewRecord[],
-): ReviewRecord {
-  const currentDiffHash = getLatestDiffHash(review);
-
-  return {
-    ...review,
-    comments: [
-      ...historicalReviews.flatMap((item) =>
-        item.comments.map((comment) => ({
-          ...comment,
-          canResubmit: item.status === "abandoned" && getLatestDiffHash(item) === currentDiffHash,
-          sourceReviewId: item.id,
-          sourceReviewStatus: item.status,
-        })),
-      ),
-      ...review.comments,
-    ],
-    resolutions: [...historicalReviews.flatMap((item) => item.resolutions), ...review.resolutions],
-  };
-}
-
-function getLatestDiffHash(review: ReviewRecord): string | undefined {
-  return review.iterations.at(-1)?.diffHash;
 }

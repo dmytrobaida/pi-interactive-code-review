@@ -1,4 +1,10 @@
-import type { DraftComment, ReviewPayload, ReviewSettings } from "./types.js";
+import type {
+  DraftComment,
+  ReviewDetailPayload,
+  ReviewListPayload,
+  ReviewPayload,
+  ReviewSettings,
+} from "./types.js";
 
 function getApiUrl(path: string): string {
   if (window.location.protocol === "http:" && window.location.hostname.length > 0) {
@@ -35,6 +41,37 @@ export async function fetchReview(): Promise<ReviewPayload> {
   }
 
   return (await response.json()) as ReviewPayload;
+}
+
+/**
+ * Fetches all persisted review records for review-list navigation.
+ *
+ * @returns Reviews ordered for browser navigation.
+ */
+export async function fetchReviews(): Promise<ReviewListPayload> {
+  const response = await fetch(getApiUrl("/api/reviews"));
+
+  if (!response.ok) {
+    throw new Error("Unable to load reviews.");
+  }
+
+  return (await response.json()) as ReviewListPayload;
+}
+
+/**
+ * Fetches one persisted review record by id.
+ *
+ * @param id Review id from `.review/reviews`.
+ * @returns Review detail payload.
+ */
+export async function fetchReviewById(id: string): Promise<ReviewDetailPayload> {
+  const response = await fetch(getApiUrl(`/api/reviews/${encodeURIComponent(id)}`));
+
+  if (!response.ok) {
+    throw new Error("Unable to load review.");
+  }
+
+  return (await response.json()) as ReviewDetailPayload;
 }
 
 /**

@@ -258,11 +258,15 @@ export class ReviewCoordinator {
 
   private async ensureServer(review: ReviewRecord): Promise<string> {
     this.server ??= new ReviewServer({
-      getHistoricalReviews: (activeReview, settings): Promise<ReviewRecord[]> =>
-        settings.showHistoricalDiscussions
-          ? this.reviewStore.listHistorical(activeReview.id)
-          : Promise.resolve([]),
       getReview: (): ReviewRecord | undefined => this.currentReview,
+      getReviewById: async (id): Promise<ReviewRecord | undefined> => {
+        try {
+          return await this.reviewStore.load(id);
+        } catch {
+          return undefined;
+        }
+      },
+      getReviews: (): Promise<ReviewRecord[]> => this.reviewStore.listAll(),
       getSettings: (): Promise<ReviewSettings> => this.getSettings(),
       submitComments: (comments, mode): Promise<void> => this.submitComments(comments, mode),
       approve: (): Promise<void> => this.approve(),
@@ -273,7 +277,7 @@ export class ReviewCoordinator {
 
     this.currentReview = review;
 
-    return `${baseUrl}/review/${review.id}`;
+    return `${baseUrl}/review/${review.id}/files`;
   }
 
   private async submitComments(

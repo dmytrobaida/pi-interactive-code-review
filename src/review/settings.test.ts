@@ -22,7 +22,7 @@ describe("SettingsStore", () => {
     await expect(store.load()).resolves.toEqual(DEFAULT_SETTINGS);
   });
 
-  it("ignores legacy commentMode and invalid setting values", () => {
+  it("ignores legacy historical/comment mode settings and invalid values", () => {
     expect(
       parseReviewSettings({
         autoAskReview: true,
@@ -34,7 +34,6 @@ describe("SettingsStore", () => {
     ).toEqual({
       ...DEFAULT_SETTINGS,
       autoAskReview: true,
-      showHistoricalDiscussions: false,
     });
   });
 

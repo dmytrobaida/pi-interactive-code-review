@@ -116,6 +116,13 @@ function getFileMessageCount(
   drafts: DraftComment[],
   review: ReviewRecord,
 ): number {
+  return (
+    drafts.filter((draft) => draft.filePath === filePath).length +
+    getReviewFileMessageCount(filePath, review)
+  );
+}
+
+function getReviewFileMessageCount(filePath: string, review: ReviewRecord): number {
   const fileComments = review.comments.filter((comment) => comment.filePath === filePath);
   const fileResolutionIds = new Set(
     fileComments.flatMap((comment) =>
@@ -131,11 +138,7 @@ function getFileMessageCount(
     }
   }
 
-  return (
-    drafts.filter((draft) => draft.filePath === filePath).length +
-    fileComments.length +
-    fileResolutionIds.size
-  );
+  return fileComments.length + fileResolutionIds.size;
 }
 
 function isFileChangedSinceLastReview(file: ReviewFile, review: ReviewRecord): boolean {

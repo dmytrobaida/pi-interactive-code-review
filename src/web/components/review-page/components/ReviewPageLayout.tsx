@@ -11,8 +11,8 @@ type ReviewPageLayoutProps = {
   askDraft: (draft: DraftComment) => Promise<void>;
   drafts: DraftComment[];
   removeDraft: (draftId: string) => void;
+  review: ReviewRecord;
   updateDraft: (draft: DraftComment) => void;
-  discussionReview: ReviewRecord;
   fileMetrics: FileReviewMetrics[];
   globalStats: DiffStats;
   viewType: ReviewSettings["diffView"];
@@ -25,8 +25,8 @@ export const ReviewPageLayout: FC<ReviewPageLayoutProps> = ({
   addDraft,
   askDraft,
   drafts,
-  discussionReview,
   removeDraft,
+  review,
   updateDraft,
   fileMetrics,
   globalStats,
@@ -41,14 +41,9 @@ export const ReviewPageLayout: FC<ReviewPageLayoutProps> = ({
       onAskDraft={askDraft}
       onRemoveDraft={removeDraft}
       onUpdateDraft={updateDraft}
-      review={discussionReview}
+      review={review}
       viewType={viewType}
     />
-    <ReviewSidebar
-      drafts={drafts}
-      files={fileMetrics}
-      globalStats={globalStats}
-      review={discussionReview}
-    />
+    <ReviewSidebar drafts={drafts} files={fileMetrics} globalStats={globalStats} review={review} />
   </div>
 );

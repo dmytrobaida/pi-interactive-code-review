@@ -15,7 +15,6 @@ type ReviewPageProps = {
   drafts: DraftComment[];
   files: ReviewFile[];
   generalComment: string;
-  historicalReviews: ReviewRecord[];
   onDraftsChange: DraftsChangeHandler;
   onGeneralCommentChange: (value: string) => void;
   onReload: () => Promise<void>;
@@ -30,18 +29,15 @@ export const ReviewPage: FC<ReviewPageProps> = ({
   drafts,
   files,
   generalComment,
-  historicalReviews,
   onDraftsChange,
   onGeneralCommentChange,
   onReload,
   review,
   settings,
-  // eslint-disable-next-line max-lines-per-function -- Keeping the page composition in one component is clearer than splitting prop wiring.
 }) => {
   const state = useReviewPageState({
     drafts,
     files,
-    historicalReviews,
     onDraftsChange,
     onReload,
     review,
@@ -69,10 +65,10 @@ export const ReviewPage: FC<ReviewPageProps> = ({
         addDraft={state.addDraft}
         askDraft={state.askDraft}
         drafts={drafts}
-        discussionReview={state.discussionReview}
         fileMetrics={state.fileMetrics}
         globalStats={state.globalStats}
         removeDraft={state.removeDraft}
+        review={review}
         updateDraft={state.updateDraft}
         viewType={state.viewType}
       />

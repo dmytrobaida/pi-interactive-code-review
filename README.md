@@ -47,7 +47,6 @@ Settings behavior:
 - `autoAskReview`: when `true`, Pi starts a review automatically after agent changes; when `false`, Pi asks first.
 - `autoOpenBrowser`: when `true`, the browser opens as soon as review starts; when `false`, Pi shows the URL and asks before opening.
 - `diffView`: browser diff layout, either split or unified.
-- `showHistoricalDiscussions`: when `true`, previous review discussions are shown as historical context.
 
 ## Development
 

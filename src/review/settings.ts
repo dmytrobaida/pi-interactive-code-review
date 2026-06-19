@@ -10,7 +10,6 @@ export const DEFAULT_SETTINGS: ReviewSettings = {
   autoAskReview: false,
   autoOpenBrowser: false,
   diffView: "split",
-  showHistoricalDiscussions: true,
 };
 
 /** Manages project-local review settings and `.review` directory paths. */
@@ -99,10 +98,6 @@ export function parseReviewSettings(value: unknown): ReviewSettings {
       value.diffView === "split" || value.diffView === "unified"
         ? value.diffView
         : DEFAULT_SETTINGS.diffView,
-    showHistoricalDiscussions:
-      typeof value.showHistoricalDiscussions === "boolean"
-        ? value.showHistoricalDiscussions
-        : DEFAULT_SETTINGS.showHistoricalDiscussions,
   };
 }
 

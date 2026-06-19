@@ -2,16 +2,27 @@ import type { FC } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseDiff } from "react-diff-view";
 
-import { fetchReview, getReviewApiUrl } from "./api.js";
+import { fetchReviewById, fetchReviews, getReviewApiUrl } from "./api.js";
 import { ReviewPage } from "./components/review-page/index.js";
-import type { DraftComment, ReviewRecord, ReviewSettings } from "./types.js";
+import { ReadOnlyFilesPage } from "./components/reviews/ReadOnlyFilesPage.js";
+import { ReviewConversationPage } from "./components/reviews/ReviewConversationPage.js";
+import { ReviewListPage } from "./components/reviews/ReviewListPage.js";
+import type { DraftComment, ReviewListPayload, ReviewRecord, ReviewSettings } from "./types.js";
+
+type Route =
+  | { name: "reviews" }
+  | { id: string; name: "conversation" }
+  | { id: string; name: "files" };
 
 /**
  * Renders the browser review application.
  */
+// eslint-disable-next-line max-lines-per-function -- Top-level route loading and page selection belong in the app shell.
 export const App: FC = () => {
+  const route = useBrowserRoute();
+  const [reviewList, setReviewList] = useState<ReviewListPayload>();
   const [review, setReview] = useState<ReviewRecord>();
-  const [historicalReviews, setHistoricalReviews] = useState<ReviewRecord[]>([]);
+  const [isActiveReview, setIsActiveReview] = useState(false);
   const [settings, setSettings] = useState<ReviewSettings>();
   const [drafts, setDrafts] = useState<DraftComment[]>([]);
   const [generalComment, setGeneralComment] = useState("");
@@ -19,16 +30,23 @@ export const App: FC = () => {
 
   const reload = useCallback(async (): Promise<void> => {
     try {
-      const payload = await fetchReview();
+      if (route.name === "reviews") {
+        setReviewList(await fetchReviews());
+        setReview(undefined);
+      } else {
+        const payload = await fetchReviewById(route.id);
 
-      setHistoricalReviews(payload.historicalReviews);
-      setReview(payload.review);
-      setSettings(payload.settings);
+        setIsActiveReview(payload.isActive);
+        setReview(payload.review);
+        setSettings(payload.settings);
+        setReviewList(undefined);
+      }
+
       setError(undefined);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load review.");
     }
-  }, []);
+  }, [route]);
 
   useReviewUpdates(reload);
 
@@ -40,8 +58,24 @@ export const App: FC = () => {
     return <div className="mx-auto max-w-3xl p-8 text-red-700">{error}</div>;
   }
 
+  if (route.name === "reviews") {
+    return reviewList === undefined ? (
+      <div className="mx-auto max-w-3xl p-8">Loading reviews…</div>
+    ) : (
+      <ReviewListPage activeReviewId={reviewList.activeReviewId} reviews={reviewList.reviews} />
+    );
+  }
+
   if (review === undefined || settings === undefined) {
     return <div className="mx-auto max-w-3xl p-8">Loading review…</div>;
+  }
+
+  if (route.name === "conversation") {
+    return <ReviewConversationPage isActive={isActiveReview} review={review} />;
+  }
+
+  if (!isActiveReview) {
+    return <ReadOnlyFilesPage isActive={isActiveReview} review={review} />;
   }
 
   return (
@@ -49,7 +83,6 @@ export const App: FC = () => {
       drafts={drafts}
       files={files}
       generalComment={generalComment}
-      historicalReviews={historicalReviews}
       onDraftsChange={setDrafts}
       onGeneralCommentChange={setGeneralComment}
       onReload={reload}
@@ -58,6 +91,33 @@ export const App: FC = () => {
     />
   );
 };
+
+function useBrowserRoute(): Route {
+  const [path, setPath] = useState(window.location.pathname);
+
+  useEffect(() => {
+    const updatePath = (): void => {
+      setPath(window.location.pathname);
+    };
+
+    window.addEventListener("popstate", updatePath);
+
+    return (): void => {
+      window.removeEventListener("popstate", updatePath);
+    };
+  }, []);
+
+  const match = /^\/review\/([^/]+)\/(conversation|files)$/.exec(path);
+
+  if (match !== null) {
+    return {
+      id: decodeURIComponent(match[1]),
+      name: match[2] === "files" ? "files" : "conversation",
+    };
+  }
+
+  return { name: "reviews" };
+}
 
 function useHashAnchorScroll(reviewId: string | undefined, fileCount: number): void {
   useEffect(() => {

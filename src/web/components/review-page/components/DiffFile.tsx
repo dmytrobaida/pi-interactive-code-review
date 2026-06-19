@@ -1,3 +1,9 @@
+import {
+  buildReviewThreads,
+  getSelectedLine,
+  type SelectedLine,
+} from "@web/discussions/buildReviewThreads.js";
+import type { ReviewThread, ReviewThreadMap } from "@web/discussions/types.js";
 import { getReviewFilePath, type ReviewFile } from "@web/review-file.js";
 import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import type { FC, MouseEvent, ReactNode } from "react";
@@ -6,14 +12,9 @@ import type { RenderGutter } from "react-diff-view";
 import { Diff, Hunk, isDelete } from "react-diff-view";
 
 import { resolveActiveComposerBeforeSwitch } from "./composerSwitch.js";
-import {
-  getSelectedLine,
-  getThreadWidgets,
-  getTokens,
-  isCollapsedByDefault,
-  type SelectedLine,
-} from "./diffFileHelpers.js";
+import { getTokens, isCollapsedByDefault } from "./diffFileHelpers.js";
 import { InlineCommentForm } from "./InlineCommentForm.js";
+import { InlineThread } from "./InlineThread.js";
 import { getFileAnchorId } from "./reviewMetrics.js";
 
 type DiffFileProps = {
@@ -44,6 +45,10 @@ export const DiffFile: FC<DiffFileProps> = ({
   const anchorId = getFileAnchorId(file);
   const [selectedLine, setSelectedLine] = useState<SelectedLine>();
   const [isCollapsed, setIsCollapsed] = useState(isCollapsedByDefault(filePath));
+  const threads = useMemo(
+    () => buildReviewThreads({ activeReview: review, drafts, file }),
+    [drafts, file, review],
+  );
   const tokens = useMemo(() => getTokens(file), [file]);
 
   return (
@@ -70,15 +75,13 @@ export const DiffFile: FC<DiffFileProps> = ({
             tokens={tokens}
             viewType={viewType}
             widgets={getWidgets({
-              drafts,
-              file,
               onAddDraft,
               onAskDraft,
               onRemoveDraft,
               onUpdateDraft,
-              review,
               selectedLine,
               setSelectedLine,
+              threads,
             })}
           >
             {(hunks) => hunks.map((hunk) => <Hunk key={hunk.content} hunk={hunk} />)}
@@ -123,25 +126,41 @@ function selectLine({ change, filePath, setSelectedLine, side }: SelectLineOptio
 }
 
 type WidgetOptions = {
-  drafts: DraftComment[];
-  file: ReviewFile;
   onAddDraft: (comment: DraftComment) => void;
   onAskDraft: (comment: DraftComment) => Promise<void>;
   onRemoveDraft: (draftId: string) => void;
   onUpdateDraft: (draft: DraftComment) => void;
-  review: ReviewRecord;
   selectedLine: SelectedLine | undefined;
   setSelectedLine: (line: SelectedLine | undefined) => void;
+  threads: ReviewThreadMap;
 };
 
 function getWidgets(options: WidgetOptions): Record<string, ReactNode> {
-  const widgets = getThreadWidgets(options);
+  const widgets = Object.fromEntries(
+    [...options.threads.entries()].map(([changeKey, thread]) => [
+      changeKey,
+      getThreadWidget(thread, options),
+    ]),
+  );
 
   if (options.selectedLine !== undefined && widgets[options.selectedLine.changeKey] === undefined) {
     widgets[options.selectedLine.changeKey] = getSelectedLineWidget(options);
   }
 
   return widgets;
+}
+
+function getThreadWidget(thread: ReviewThread, options: WidgetOptions): ReactNode {
+  return (
+    <InlineThread
+      key={`${thread.filePath}:${thread.line.toString()}:${thread.side}`}
+      onAddDraft={options.onAddDraft}
+      onAskDraft={options.onAskDraft}
+      onRemoveDraft={options.onRemoveDraft}
+      onUpdateDraft={options.onUpdateDraft}
+      thread={thread}
+    />
+  );
 }
 
 function getSelectedLineWidget(options: WidgetOptions): ReactNode {

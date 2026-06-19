@@ -79,16 +79,16 @@ export class ReviewStore {
   }
 
   /**
-   * Loads historical reviews for optional cross-review discussion context.
+   * Loads all persisted review records ordered from newest to oldest.
    *
-   * @param activeReviewId Review id to exclude from historical results.
-   * @returns Previously persisted reviews ordered from oldest to newest.
+   * @returns Persisted review records for review-list navigation.
    */
-  public async listHistorical(activeReviewId: string): Promise<ReviewRecord[]> {
+  public async listAll(): Promise<ReviewRecord[]> {
     await this.settingsStore.ensureDirectories();
-    const reviewIds = (await this.listReviewIds()).filter((id) => id !== activeReviewId);
+    const reviewIds = await this.listReviewIds();
+    const reviews = await Promise.all(reviewIds.map((id) => this.load(id)));
 
-    return Promise.all(reviewIds.map((id) => this.load(id)));
+    return reviews.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   /**
