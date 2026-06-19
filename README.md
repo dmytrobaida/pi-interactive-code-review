@@ -1,6 +1,22 @@
 # @dbaida/pi-interactive-code-review
 
-Pi extension package that starts an interactive code review after the agent generates file changes.
+Pi extension package that opens a browser-based, GitHub PR-like review flow after the agent generates code changes.
+
+## What it does
+
+- Detects agent `write`/`edit` tool calls.
+- Asks whether to review generated code after the agent finishes.
+- Opens a local browser review page automatically.
+- Shows a split diff from `git HEAD` to the current working tree.
+- Lets you draft line comments and a general review comment, then submit them as one review.
+- Sends review comments back to the agent.
+- Provides `record_interactive_review_resolution` so the agent records fixes/answers into `.review`.
+- Reopens the review loop after the agent addresses comments.
+- Ends the loop only when you approve.
+
+## Requirements
+
+The project must be inside a git repository. Diffs are generated against `git HEAD`; untracked files are shown as added files.
 
 ## Install locally
 
@@ -14,15 +30,14 @@ Or test without installing:
 pi -e ./path/to/pi-interactive-review
 ```
 
-## Usage
-
-After the agent writes or edits files, the extension prompts you to start a review. You can also start one manually:
+## Commands
 
 ```text
 /review-generated-code
+/interactive-code-review-settings
 ```
 
-The package also exposes a `start_interactive_code_review` tool so the agent can queue the review command when appropriate.
+Settings are stored project-locally in `.review/config.json`. Review records are stored as one JSON file per review in `.review/reviews/`.
 
 ## Development
 
@@ -30,3 +45,11 @@ The package also exposes a `start_interactive_code_review` tool so the agent can
 yarn install
 yarn validate
 ```
+
+Build only the browser UI:
+
+```bash
+yarn build:web
+```
+
+`dist-web/` is generated and ignored by git. `npm pack` / `npm publish` run `prepack`, which builds the browser assets before packaging.

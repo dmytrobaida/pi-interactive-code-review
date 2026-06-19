@@ -1,0 +1,73 @@
+import type { FC } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { parseDiff } from "react-diff-view";
+
+import { fetchReview } from "./api.js";
+import { ReviewPage } from "./components/review-page/index.js";
+import type { DraftComment, ReviewRecord, ReviewSettings } from "./types.js";
+
+/**
+ * Renders the browser review application.
+ *
+ * @returns Root React application element.
+ */
+export const App: FC = () => {
+  const [review, setReview] = useState<ReviewRecord>();
+  const [settings, setSettings] = useState<ReviewSettings>();
+  const [drafts, setDrafts] = useState<DraftComment[]>([]);
+  const [generalComment, setGeneralComment] = useState("");
+  const [error, setError] = useState<string>();
+
+  const reload = async (): Promise<void> => {
+    try {
+      const payload = await fetchReview();
+
+      setReview(payload.review);
+      setSettings(payload.settings);
+      setError(undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load review.");
+    }
+  };
+
+  useReviewUpdates(reload);
+
+  const files = useMemo(() => parseDiff(review?.iterations.at(-1)?.diff ?? ""), [review]);
+
+  if (error !== undefined) {
+    return <div className="mx-auto max-w-3xl p-8 text-red-700">{error}</div>;
+  }
+
+  if (review === undefined || settings === undefined) {
+    return <div className="mx-auto max-w-3xl p-8">Loading review…</div>;
+  }
+
+  return (
+    <ReviewPage
+      drafts={drafts}
+      files={files}
+      generalComment={generalComment}
+      onDraftsChange={setDrafts}
+      onGeneralCommentChange={setGeneralComment}
+      onReload={reload}
+      review={review}
+      settings={settings}
+    />
+  );
+};
+
+function useReviewUpdates(reload: () => Promise<void>): void {
+  useEffect(() => {
+    void reload();
+
+    const events = new EventSource("/api/events");
+
+    events.addEventListener("review-updated", () => {
+      void reload();
+    });
+
+    return (): void => {
+      events.close();
+    };
+  }, [reload]);
+}

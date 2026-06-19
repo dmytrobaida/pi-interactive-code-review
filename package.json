@@ -12,14 +12,17 @@
   ],
   "files": [
     "src",
+    "dist-web",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
+    "build:web": "vite build",
+    "prepack": "yarn build:web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "validate": "yarn typecheck && yarn lint && prettier --check ."
+    "validate": "yarn typecheck && yarn build:web && yarn lint && prettier --check ."
   },
   "pi": {
     "extensions": [
@@ -31,12 +34,30 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@dbaida/eslint-config": "^1.0.0",
+    "@dbaida/eslint-config": "^1.0.2",
     "@earendil-works/pi-coding-agent": "^0.79.6",
+    "@tailwindcss/vite": "^4.3.1",
+    "@types/diff": "^8.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "autoprefixer": "^10.5.0",
     "eslint": "^10.5.0",
+    "postcss": "^8.5.15",
     "prettier": "^3.8.4",
+    "tailwindcss": "^4.3.1",
     "typebox": "^1.2.16",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.0.16"
   },
-  "packageManager": "yarn@1.22.22"
+  "packageManager": "yarn@1.22.22",
+  "dependencies": {
+    "@hono/node-server": "^2.0.5",
+    "diff": "^9.0.0",
+    "hono": "^4.12.26",
+    "open": "^11.0.0",
+    "react": "^19.2.7",
+    "react-diff-view": "^3.3.3",
+    "react-dom": "^19.2.7"
+  }
 }

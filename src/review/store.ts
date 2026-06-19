@@ -1,0 +1,187 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { SettingsStore } from "./settings.js";
+import type { ReviewComment, ReviewRecord, ReviewResolution } from "./types.js";
+
+/** Persists review records as project-local JSON files under `.review/reviews`. */
+export class ReviewStore {
+  /**
+   * Creates a review store bound to the configured project review directory.
+   *
+   * @param settingsStore Store that resolves `.review` paths and ensures directories exist.
+   */
+  public constructor(private readonly settingsStore: SettingsStore) {}
+
+  /**
+   * Creates a new review record with its first HEAD-to-working-tree diff iteration.
+   *
+   * @param headSha Git HEAD SHA used as the review baseline.
+   * @param diff Unified git diff captured for the initial review iteration.
+   * @returns Newly persisted review record.
+   */
+  public async create(headSha: string, diff: string): Promise<ReviewRecord> {
+    await this.settingsStore.ensureDirectories();
+
+    const now = new Date().toISOString();
+    const review: ReviewRecord = {
+      id: createTimestampId(),
+      headSha,
+      status: "awaiting-review",
+      createdAt: now,
+      updatedAt: now,
+      comments: [],
+      resolutions: [],
+      iterations: [
+        {
+          id: 1,
+          createdAt: now,
+          diff,
+          submittedCommentIds: [],
+          resolutionIds: [],
+        },
+      ],
+    };
+
+    await this.save(review);
+
+    return review;
+  }
+
+  /**
+   * Writes the complete review record to its timestamp-named JSON file.
+   *
+   * @param review Review record to persist.
+   */
+  public async save(review: ReviewRecord): Promise<void> {
+    await this.settingsStore.ensureDirectories();
+    await writeFile(this.getReviewPath(review.id), `${JSON.stringify(review, null, 2)}\n`, "utf8");
+  }
+
+  /**
+   * Loads one persisted review record by timestamp id.
+   *
+   * @param id Timestamp review id without the `.json` extension.
+   * @returns Parsed review record from `.review/reviews`.
+   */
+  public async load(id: string): Promise<ReviewRecord> {
+    const content = await readFile(this.getReviewPath(id), "utf8");
+
+    return JSON.parse(content) as ReviewRecord;
+  }
+
+  /**
+   * Appends submitted browser comments and marks the review as waiting for agent work.
+   *
+   * @param review Active review record to update.
+   * @param comments Browser-submitted comments before ids and timestamps are assigned.
+   * @returns Updated review record with submitted comments attached.
+   */
+  public async addSubmittedComments(
+    review: ReviewRecord,
+    comments: Omit<ReviewComment, "id" | "createdAt" | "status" | "submittedAt">[],
+  ): Promise<ReviewRecord> {
+    const now = new Date().toISOString();
+    const created = comments.map((comment) => ({
+      ...comment,
+      id: crypto.randomUUID(),
+      status: "submitted" as const,
+      createdAt: now,
+      submittedAt: now,
+    }));
+
+    review.comments.push(...created);
+    review.status = "awaiting-agent";
+    review.updatedAt = now;
+    review.iterations.at(-1)?.submittedCommentIds.push(...created.map((comment) => comment.id));
+    await this.save(review);
+
+    return review;
+  }
+
+  /**
+   * Adds a fresh review iteration after the agent has responded to comments.
+   *
+   * @param review Active review record to update.
+   * @param diff Latest cumulative git diff from HEAD to the working tree.
+   * @returns Updated review record with a new diff iteration.
+   */
+  public async addIteration(review: ReviewRecord, diff: string): Promise<ReviewRecord> {
+    const now = new Date().toISOString();
+
+    review.status = "awaiting-review";
+    review.updatedAt = now;
+    review.iterations.push({
+      id: review.iterations.length + 1,
+      createdAt: now,
+      diff,
+      submittedCommentIds: [],
+      resolutionIds: [],
+    });
+    await this.save(review);
+
+    return review;
+  }
+
+  /**
+   * Records the agent's structured answer or fix for submitted review comments.
+   *
+   * @param review Active review record to update.
+   * @param resolution Resolution payload supplied by the agent review tool.
+   * @returns Updated review record with comment statuses linked to the resolution.
+   */
+  public async addResolution(
+    review: ReviewRecord,
+    resolution: Omit<ReviewResolution, "id" | "createdAt">,
+  ): Promise<ReviewRecord> {
+    const now = new Date().toISOString();
+    const created = { ...resolution, id: crypto.randomUUID(), createdAt: now };
+
+    review.resolutions.push(created);
+    review.updatedAt = now;
+
+    for (const comment of review.comments) {
+      if (created.commentIds.includes(comment.id)) {
+        comment.status = created.kind === "fixed" ? "resolved" : "answered";
+        comment.resolutionId = created.id;
+      }
+    }
+
+    review.iterations.at(-1)?.resolutionIds.push(created.id);
+    await this.save(review);
+
+    return review;
+  }
+
+  /**
+   * Marks the review as approved and stores final approval metadata.
+   *
+   * @param review Active review record to approve.
+   * @returns Approved review record with approval timestamp and resolved count.
+   */
+  public async approve(review: ReviewRecord): Promise<ReviewRecord> {
+    const now = new Date().toISOString();
+
+    review.status = "approved";
+    review.approvedAt = now;
+    review.approvedDiffAgainst = review.headSha;
+    review.commentsResolved = review.comments.filter(
+      (comment) => comment.status === "resolved" || comment.status === "answered",
+    ).length;
+    review.updatedAt = now;
+    await this.save(review);
+
+    return review;
+  }
+
+  private getReviewPath(id: string): string {
+    return path.join(this.settingsStore.reviewsDir, `${id}.json`);
+  }
+}
+
+function createTimestampId(): string {
+  return new Date()
+    .toISOString()
+    .replaceAll(":", "-")
+    .replace(/\.\d{3}Z$/, "Z");
+}
