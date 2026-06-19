@@ -7,7 +7,7 @@ Pi extension package that opens a browser-based, GitHub PR-like review flow afte
 - Detects agent `write`/`edit` tool calls.
 - Asks whether to review generated code after the agent finishes.
 - Opens a local browser review page automatically.
-- Shows a split diff from `git HEAD` to the current working tree.
+- Shows a split diff for the selected file scope.
 - Lets you draft line comments and a general review comment, then submit them as one review.
 - Sends review comments back to the agent.
 - Provides `record_interactive_review_resolution` so the agent records fixes/answers into `.review`.
@@ -33,9 +33,11 @@ pi -e ./path/to/pi-interactive-review
 ## Commands
 
 ```text
-/review-generated-code
-/interactive-code-review-settings
+/code-review [--all|--staged|--unstaged|--touched]
+/code-review settings
 ```
+
+`--all` is the default and reviews staged, unstaged, and untracked files. `--staged` reviews only staged changes. `--unstaged` reviews unstaged tracked changes plus untracked files. `--touched` reviews files edited by the agent during the last request.
 
 Settings are stored project-locally in `.review/config.json`. Review records are stored as one JSON file per review in `.review/reviews/`.
 

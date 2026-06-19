@@ -1,11 +1,17 @@
 import type { ReviewFile } from "@web/review-file.js";
 import { syntaxHighlighter } from "@web/syntaxHighlighter.js";
-import type { DraftComment, ReviewComment, ReviewRecord, ReviewResolution } from "@web/types.js";
+import type {
+  DraftComment,
+  ReviewComment,
+  ReviewRecord,
+  ReviewResolution,
+  ReviewResolutionLocation,
+} from "@web/types.js";
 import type { ReactNode } from "react";
 import type { ChangeData, ChangeEventArgs, HunkTokens } from "react-diff-view";
 import { getChangeKey, isDelete, isInsert, isNormal, markEdits, tokenize } from "react-diff-view";
 
-import { InlineThread } from "./InlineThread.js";
+import { InlineThread, type InlineThreadResolution } from "./InlineThread.js";
 
 export type SelectedLine = {
   changeKey: string;
@@ -38,6 +44,7 @@ export function getThreadWidgets({
   }
 
   addSubmittedCommentsToThreads(review, file, filePath, resolutionsById, threads);
+  addResolutionLocationsToThreads(review.resolutions, file, filePath, threads);
 
   return Object.fromEntries(
     [...threads.entries()].map(([changeKey, thread]) => [
@@ -124,7 +131,7 @@ type ThreadData = {
   comments: ReviewComment[];
   drafts: DraftComment[];
   line: number;
-  resolutions: ReviewResolution[];
+  resolutions: InlineThreadResolution[];
   side: "old" | "new";
 };
 
@@ -155,15 +162,42 @@ function addCommentResolution(
   const resolution =
     comment.resolutionId === undefined ? undefined : resolutionsById.get(comment.resolutionId);
 
-  if (resolution !== undefined && !thread.resolutions.some((item) => item.id === resolution.id)) {
-    thread.resolutions.push(resolution);
+  if (
+    resolution !== undefined &&
+    !thread.resolutions.some((item) => item.resolution.id === resolution.id)
+  ) {
+    thread.resolutions.push({ resolution });
+  }
+}
+
+function addResolutionLocationsToThreads(
+  resolutions: ReviewResolution[],
+  file: ReviewFile,
+  filePath: string,
+  threads: Map<string, ThreadData>,
+): void {
+  for (const resolution of resolutions) {
+    for (const location of resolution.addressedLocations ?? []) {
+      if (!isLineItemForFile(location, filePath)) {
+        continue;
+      }
+
+      const thread = getThread(threads, file, location);
+
+      if (
+        thread !== undefined &&
+        !thread.resolutions.some((item) => item.resolution.id === resolution.id)
+      ) {
+        thread.resolutions.push({ body: location.body, resolution });
+      }
+    }
   }
 }
 
 function getThread(
   threads: Map<string, ThreadData>,
   file: ReviewFile,
-  item: DraftComment | ReviewComment,
+  item: DraftComment | ReviewComment | ReviewResolutionLocation,
 ): ThreadData | undefined {
   if (item.line === undefined) {
     return undefined;
@@ -233,7 +267,10 @@ function getChangeKeyForLine(
   return change === undefined ? undefined : getChangeKey(change);
 }
 
-function isLineItemForFile(item: DraftComment | ReviewComment, filePath: string): boolean {
+function isLineItemForFile(
+  item: DraftComment | ReviewComment | ReviewResolutionLocation,
+  filePath: string,
+): boolean {
   return item.filePath === filePath && item.line !== undefined;
 }
 

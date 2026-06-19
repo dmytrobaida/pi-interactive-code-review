@@ -1,5 +1,7 @@
 export type ReviewStatus = "awaiting-review" | "awaiting-agent" | "approved" | "abandoned";
 
+export type ReviewFileScope = "all" | "staged" | "unstaged" | "touched";
+
 export type ReviewSettings = {
   autoAskReview: boolean;
   autoOpenBrowser: boolean;
@@ -23,12 +25,20 @@ export type ReviewComment = {
   canResubmit?: boolean;
 };
 
+export type ReviewResolutionLocation = {
+  body?: string;
+  filePath: string;
+  line: number;
+  side?: "old" | "new";
+};
+
 export type ReviewResolution = {
   id: string;
   commentIds: string[];
   kind: "fixed" | "answered" | "wont-fix";
   summary: string;
   beforeAfter?: string;
+  addressedLocations?: ReviewResolutionLocation[];
   createdAt: string;
 };
 
@@ -44,6 +54,7 @@ export type ReviewIteration = {
 export type ReviewRecord = {
   id: string;
   headSha: string;
+  fileScope: ReviewFileScope;
   status: ReviewStatus;
   createdAt: string;
   updatedAt: string;

@@ -96,7 +96,7 @@ function renderTreeNode(
 function renderFileNode(file: FileReviewMetrics, depth: number): ReactNode {
   return (
     <a
-      className="block rounded border border-transparent px-2 py-1 hover:border-blue-300 hover:bg-blue-50"
+      className={getFileNodeClassName(file)}
       href={`#${file.anchorId}`}
       key={file.filePath}
       style={{ paddingLeft: `${(depth * 0.75 + 0.5).toString()}rem` }}
@@ -108,9 +108,24 @@ function renderFileNode(file: FileReviewMetrics, depth: number): ReactNode {
         <span className="text-emerald-700">+{file.stats.added}</span>
         <span className="text-red-700">-{file.stats.deleted}</span>
         <span className="text-slate-500">· {file.messages}</span>
+        {file.changedSinceLastReview ? (
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">
+            changed
+          </span>
+        ) : undefined}
       </div>
     </a>
   );
+}
+
+function getFileNodeClassName(file: FileReviewMetrics): string {
+  const baseClassName = "block rounded border px-2 py-1 hover:border-blue-300 hover:bg-blue-50";
+
+  if (!file.changedSinceLastReview) {
+    return `${baseClassName} border-transparent`;
+  }
+
+  return `${baseClassName} border-amber-300 bg-amber-50`;
 }
 
 function buildFileTree(files: FileReviewMetrics[]): TreeNode {

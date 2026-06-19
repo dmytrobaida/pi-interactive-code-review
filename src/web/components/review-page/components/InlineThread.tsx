@@ -4,13 +4,18 @@ import type { FC, ReactNode } from "react";
 
 import { InlineCommentForm } from "./InlineCommentForm.js";
 
+export type InlineThreadResolution = {
+  body?: string;
+  resolution: ReviewResolution;
+};
+
 type InlineThreadProps = {
   comments: ReviewComment[];
   drafts: DraftComment[];
   filePath: string;
   line: number;
   onAddDraft: (comment: DraftComment) => void;
-  resolutions: ReviewResolution[];
+  resolutions: InlineThreadResolution[];
   side: "old" | "new";
 };
 
@@ -28,7 +33,11 @@ export const InlineThread: FC<InlineThreadProps> = ({
   resolutions,
   side,
 }) => {
-  const resolutionsById = new Map(resolutions.map((resolution) => [resolution.id, resolution]));
+  const resolutionsById = new Map(
+    resolutions.map(
+      (item) => [item.resolution.id, item] satisfies [string, InlineThreadResolution],
+    ),
+  );
   const renderedResolutionIds = new Set<string>();
 
   return (
@@ -38,7 +47,7 @@ export const InlineThread: FC<InlineThreadProps> = ({
         renderSubmittedComment(comment, resolutionsById, renderedResolutionIds, onAddDraft),
       )}
       {resolutions
-        .filter((resolution) => !renderedResolutionIds.has(resolution.id))
+        .filter((item) => !renderedResolutionIds.has(item.resolution.id))
         .map(renderAgentMessage)}
       <InlineCommentForm
         autoFocus={false}
@@ -64,7 +73,7 @@ function renderDraftMessage(draft: DraftComment): ReactNode {
 
 function renderSubmittedComment(
   comment: ReviewComment,
-  resolutionsById: Map<string, ReviewResolution>,
+  resolutionsById: Map<string, InlineThreadResolution>,
   renderedResolutionIds: Set<string>,
   onAddDraft: (comment: DraftComment) => void,
 ): ReactNode[] {
@@ -83,7 +92,7 @@ function renderSubmittedComment(
   ];
 
   if (resolution !== undefined) {
-    renderedResolutionIds.add(resolution.id);
+    renderedResolutionIds.add(resolution.resolution.id);
     messages.push(renderAgentMessage(resolution));
   }
 
@@ -137,16 +146,18 @@ function renderAbandonedCommentAction(
   );
 }
 
-function renderAgentMessage(resolution: ReviewResolution): ReactNode {
+function renderAgentMessage(item: InlineThreadResolution): ReactNode {
+  const text = item.body ?? item.resolution.summary;
+
   return (
-    <div key={resolution.id} className="rounded border border-emerald-200 bg-emerald-50 p-2">
+    <div key={item.resolution.id} className="rounded border border-emerald-200 bg-emerald-50 p-2">
       <div className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-        Agent · {resolution.kind}
+        Agent · {item.resolution.kind}
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-sm">{resolution.summary}</p>
-      {resolution.beforeAfter === undefined ? undefined : (
+      <p className="mt-1 whitespace-pre-wrap text-sm">{text}</p>
+      {item.resolution.beforeAfter === undefined ? undefined : (
         <pre className="mt-2 whitespace-pre-wrap rounded border border-emerald-100 bg-white p-2 text-xs">
-          {resolution.beforeAfter}
+          {item.resolution.beforeAfter}
         </pre>
       )}
     </div>

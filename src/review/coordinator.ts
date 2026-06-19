@@ -1,21 +1,24 @@
+import path from "node:path";
+
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import open from "open";
-import { Type } from "typebox";
 
 import { ReviewServer, type SubmittedCommentInput } from "../server/review-server.js";
-import { GitReviewSource } from "./git.js";
+import { parseCodeReviewCommand, resolveSelectionFiles } from "./command.js";
+import { GitReviewSource, type ReviewFileSelection } from "./git.js";
 import { buildReviewSubmissionPrompt } from "./prompts.js";
+import { registerReviewTools } from "./review-tools.js";
 import { SettingsStore } from "./settings.js";
+import { formatSettingsOptions, toggleSelectedSetting } from "./settings-options.js";
 import { hashDiff, ReviewStore } from "./store.js";
 import type { ReviewRecord, ReviewSettings } from "./types.js";
-
-const REVIEW_COMMAND = "review-generated-code";
-const SETTINGS_COMMAND = "interactive-code-review-settings";
 
 /** Coordinates pi events, browser review state, and agent follow-up prompts. */
 export class ReviewCoordinator {
   private changedSinceLastOffer = false;
   private currentReview?: ReviewRecord;
+  private currentTouchedFiles = new Set<string>();
+  private lastTouchedFiles: string[] = [];
   private server?: ReviewServer;
   private settings?: ReviewSettings;
   private readonly settingsStore: SettingsStore;
@@ -44,6 +47,7 @@ export class ReviewCoordinator {
     this.pi.on("tool_call", (event): void => {
       if (event.toolName === "write" || event.toolName === "edit") {
         this.changedSinceLastOffer = true;
+        this.recordTouchedFile(event.input.path);
       }
     });
 
@@ -55,83 +59,61 @@ export class ReviewCoordinator {
       this.server?.stop();
     });
 
-    this.pi.registerCommand(REVIEW_COMMAND, {
-      description: "Start or reopen the interactive browser code review",
-      handler: async (_args, ctx): Promise<void> => {
+    this.pi.registerCommand("code-review", {
+      description: "Start, reopen, or configure the interactive browser code review",
+      handler: async (args, ctx): Promise<void> => {
         await ctx.waitForIdle();
-        await this.startOrOpenReview(ctx, true);
+        await this.handleCodeReviewCommand(args, ctx);
       },
     });
 
-    this.pi.registerCommand(SETTINGS_COMMAND, {
-      description: "Configure interactive code review settings for this project",
-      handler: async (_args, ctx): Promise<void> => {
-        await this.configure(ctx);
+    registerReviewTools(this.pi, {
+      getCurrentReview: (): ReviewRecord | undefined => this.currentReview,
+      recordResolution: async (resolution): Promise<ReviewRecord> =>
+        this.recordResolution(resolution),
+      startReview: (): void => {
+        this.pi.sendUserMessage("/code-review", { deliverAs: "followUp" });
       },
     });
-
-    this.registerTools();
   }
 
-  private registerTools(): void {
-    this.pi.registerTool({
-      name: "start_interactive_code_review",
-      label: "Start Interactive Code Review",
-      description: "Start or reopen the browser-based interactive code review.",
-      parameters: Type.Object({}),
-      execute: (): Promise<{ content: { type: "text"; text: string }[]; details: object }> => {
-        this.pi.sendUserMessage(`/${REVIEW_COMMAND}`, { deliverAs: "followUp" });
+  private recordTouchedFile(value: unknown): void {
+    if (typeof value !== "string" || value.length === 0) {
+      return;
+    }
 
-        return Promise.resolve({
-          content: [{ type: "text", text: `Queued /${REVIEW_COMMAND}.` }],
-          details: {},
-        });
-      },
-    });
+    this.currentTouchedFiles.add(normalizeTouchedPath(value, this.cwd));
+  }
 
-    this.pi.registerTool({
-      name: "record_interactive_review_resolution",
-      label: "Record Review Resolution",
-      description:
-        "Record how the agent addressed interactive review comments after answering or changing code.",
-      parameters: Type.Object({
-        commentIds: Type.Array(Type.String()),
-        kind: Type.Union([
-          Type.Literal("fixed"),
-          Type.Literal("answered"),
-          Type.Literal("wont-fix"),
-        ]),
-        summary: Type.String(),
-        beforeAfter: Type.Optional(Type.String()),
-      }),
-      execute: async (
-        _toolCallId,
-        params,
-      ): Promise<{ content: { type: "text"; text: string }[]; details: object }> => {
-        if (this.currentReview === undefined) {
-          return {
-            content: [{ type: "text", text: "No active interactive review is open." }],
-            details: {},
-          };
-        }
+  private async handleCodeReviewCommand(args: string, ctx: ExtensionContext): Promise<void> {
+    const command = parseCodeReviewCommand(args);
 
-        this.currentReview = await this.reviewStore.addResolution(this.currentReview, {
-          commentIds: params.commentIds,
-          kind: params.kind,
-          summary: params.summary,
-          beforeAfter: params.beforeAfter,
-        });
-        this.server?.publish("review-updated");
+    if (command.subcommand === "settings") {
+      await this.configure(ctx);
 
-        return {
-          content: [{ type: "text", text: "Recorded interactive review resolution." }],
-          details: { reviewId: this.currentReview.id },
-        };
-      },
-    });
+      return;
+    }
+
+    await this.startOrOpenReview(ctx, true, command.selection);
+  }
+
+  private async recordResolution(
+    resolution: Parameters<ReviewStore["addResolution"]>[1],
+  ): Promise<ReviewRecord> {
+    if (this.currentReview === undefined) {
+      throw new Error("No active interactive review is open.");
+    }
+
+    this.currentReview = await this.reviewStore.addResolution(this.currentReview, resolution);
+    this.server?.publish("review-updated");
+
+    return this.currentReview;
   }
 
   private async handleAgentEnd(ctx: ExtensionContext): Promise<void> {
+    this.lastTouchedFiles = [...this.currentTouchedFiles];
+    this.currentTouchedFiles.clear();
+
     if (this.currentReview?.status === "awaiting-agent") {
       await this.refreshReviewAfterAgent(ctx);
 
@@ -151,7 +133,7 @@ export class ReviewCoordinator {
     this.changedSinceLastOffer = false;
 
     if (!ctx.hasUI) {
-      await this.startOrOpenReview(ctx, settings.autoOpenBrowser);
+      await this.startOrOpenReview(ctx, settings.autoOpenBrowser, { scope: "all" });
 
       return;
     }
@@ -162,18 +144,21 @@ export class ReviewCoordinator {
     );
 
     if (shouldReview) {
-      await this.startOrOpenReview(ctx, settings.autoOpenBrowser);
+      await this.startOrOpenReview(ctx, settings.autoOpenBrowser, { scope: "all" });
     }
   }
 
   private async startOrOpenReview(
     ctx: ExtensionContext,
     shouldOpenBrowser: boolean,
+    selection: ReviewFileSelection,
   ): Promise<void> {
     try {
+      const resolvedSelection = resolveSelectionFiles(selection, this.lastTouchedFiles);
+
       await this.git.requireGitRepo();
       await this.reviewStore.cleanupInactiveReviews(this.currentReview?.id);
-      const review = await this.getReviewToOpen();
+      const review = await this.getReviewToOpen(resolvedSelection);
       const url = await this.ensureServer(review);
 
       if (shouldOpenBrowser) {
@@ -189,49 +174,58 @@ export class ReviewCoordinator {
     }
   }
 
-  private async getReviewToOpen(): Promise<ReviewRecord> {
+  private async getReviewToOpen(selection: ReviewFileSelection): Promise<ReviewRecord> {
     if (
       this.currentReview === undefined ||
       this.currentReview.status === "approved" ||
       this.currentReview.status === "abandoned"
     ) {
-      return this.createReview();
+      return this.createReview(selection);
     }
 
     if (this.currentReview.status === "awaiting-agent") {
       return this.currentReview;
     }
 
-    const isFreshReview = await this.isCurrentReviewStillFresh(this.currentReview);
-
-    if (isFreshReview) {
-      return this.currentReview;
+    if (this.currentReview.fileScope !== selection.scope) {
+      return this.replaceCurrentReview(selection);
     }
 
-    this.currentReview = await this.reviewStore.abandonOrDelete(this.currentReview);
+    const isFreshReview = await this.isCurrentReviewStillFresh(this.currentReview, selection);
 
-    return this.createReview();
+    return isFreshReview ? this.currentReview : this.replaceCurrentReview(selection);
   }
 
-  private async isCurrentReviewStillFresh(review: ReviewRecord): Promise<boolean> {
-    const currentDiff = await this.git.getDiff();
+  private async replaceCurrentReview(selection: ReviewFileSelection): Promise<ReviewRecord> {
+    if (this.currentReview !== undefined) {
+      this.currentReview = await this.reviewStore.abandonOrDelete(this.currentReview);
+    }
+
+    return this.createReview(selection);
+  }
+
+  private async isCurrentReviewStillFresh(
+    review: ReviewRecord,
+    selection: ReviewFileSelection,
+  ): Promise<boolean> {
+    const currentDiff = await this.git.getDiff(selection);
     const currentDiffHash = hashDiff(currentDiff);
     const reviewDiffHash = review.iterations.at(-1)?.diffHash;
 
     return reviewDiffHash === currentDiffHash;
   }
 
-  private async createReview(): Promise<ReviewRecord> {
-    const changedFiles = await this.git.getChangedFiles();
+  private async createReview(selection: ReviewFileSelection): Promise<ReviewRecord> {
+    const changedFiles = await this.git.getChangedFiles(selection);
 
     if (changedFiles.length === 0) {
       throw new Error("No git changes found to review.");
     }
 
     const headSha = await this.git.getHeadSha();
-    const diff = await this.git.getDiff(changedFiles);
+    const diff = await this.git.getDiff({ files: changedFiles, scope: selection.scope });
 
-    this.currentReview = await this.reviewStore.create(headSha, diff);
+    this.currentReview = await this.reviewStore.create(headSha, diff, selection.scope);
 
     return this.currentReview;
   }
@@ -290,7 +284,7 @@ export class ReviewCoordinator {
       return;
     }
 
-    const diff = await this.git.getDiff();
+    const diff = await this.git.getDiff({ scope: this.currentReview.fileScope });
 
     this.currentReview = await this.reviewStore.addIteration(this.currentReview, diff);
     this.server?.publish("review-updated");
@@ -304,39 +298,27 @@ export class ReviewCoordinator {
       );
 
       if (shouldReview) {
-        await this.startOrOpenReview(ctx, settings.autoOpenBrowser);
+        await this.startOrOpenReview(ctx, settings.autoOpenBrowser, {
+          scope: this.currentReview.fileScope,
+        });
       }
     } else if (settings.autoOpenBrowser) {
-      await this.startOrOpenReview(ctx, true);
+      await this.startOrOpenReview(ctx, true, { scope: this.currentReview.fileScope });
     }
   }
 
   private async configure(ctx: ExtensionContext): Promise<void> {
     const settings = await this.getSettings();
-    const choice = await ctx.ui.select("Interactive code review setting", [
-      `autoAskReview: ${String(settings.autoAskReview)}`,
-      `autoOpenBrowser: ${String(settings.autoOpenBrowser)}`,
-      `commentMode: ${settings.commentMode}`,
-      `diffView: ${settings.diffView}`,
-      `showHistoricalDiscussions: ${String(settings.showHistoricalDiscussions)}`,
-    ]);
+    const choice = await ctx.ui.select(
+      "Interactive code review setting",
+      formatSettingsOptions(settings),
+    );
 
     if (choice === undefined) {
       return;
     }
 
-    if (choice.startsWith("autoAskReview")) {
-      settings.autoAskReview = !settings.autoAskReview;
-    } else if (choice.startsWith("autoOpenBrowser")) {
-      settings.autoOpenBrowser = !settings.autoOpenBrowser;
-    } else if (choice.startsWith("commentMode")) {
-      settings.commentMode = settings.commentMode === "batch" ? "interactive" : "batch";
-    } else if (choice.startsWith("diffView")) {
-      settings.diffView = settings.diffView === "split" ? "unified" : "split";
-    } else if (choice.startsWith("showHistoricalDiscussions")) {
-      settings.showHistoricalDiscussions = !settings.showHistoricalDiscussions;
-    }
-
+    toggleSelectedSetting(settings, choice);
     await this.settingsStore.save(settings);
     this.settings = settings;
     ctx.ui.notify("Interactive code review settings saved.", "info");
@@ -347,4 +329,15 @@ export class ReviewCoordinator {
 
     return this.settings;
   }
+}
+
+function normalizeTouchedPath(value: string, cwd: string): string {
+  const absolutePath = path.isAbsolute(value) ? value : path.resolve(cwd, value);
+  const relativePath = path.relative(cwd, absolutePath);
+
+  return isOutsideDirectory(relativePath) ? absolutePath : relativePath;
+}
+
+function isOutsideDirectory(relativePath: string): boolean {
+  return relativePath.startsWith("..") || path.isAbsolute(relativePath);
 }

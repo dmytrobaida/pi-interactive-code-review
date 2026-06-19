@@ -3,7 +3,7 @@ import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { SettingsStore } from "./settings.js";
-import type { ReviewComment, ReviewRecord, ReviewResolution } from "./types.js";
+import type { ReviewComment, ReviewFileScope, ReviewRecord, ReviewResolution } from "./types.js";
 
 /** Persists review records as project-local JSON files under `.review/reviews`. */
 export class ReviewStore {
@@ -19,15 +19,21 @@ export class ReviewStore {
    *
    * @param headSha Git HEAD SHA used as the review baseline.
    * @param diff Unified git diff captured for the initial review iteration.
+   * @param fileScope File scope used to build the review diff.
    * @returns Newly persisted review record.
    */
-  public async create(headSha: string, diff: string): Promise<ReviewRecord> {
+  public async create(
+    headSha: string,
+    diff: string,
+    fileScope: ReviewFileScope,
+  ): Promise<ReviewRecord> {
     await this.settingsStore.ensureDirectories();
 
     const now = new Date().toISOString();
     const review: ReviewRecord = {
       id: createTimestampId(),
       headSha,
+      fileScope,
       status: "awaiting-review",
       createdAt: now,
       updatedAt: now,
@@ -269,13 +275,19 @@ function createTimestampId(): string {
 }
 
 function normalizeReview(review: ReviewRecord): ReviewRecord {
-  for (const iteration of review.iterations) {
+  const persistedReview = review as Omit<ReviewRecord, "fileScope"> & {
+    fileScope?: ReviewFileScope;
+  };
+
+  persistedReview.fileScope ??= "all";
+
+  for (const iteration of persistedReview.iterations) {
     const persistedIteration = iteration as { diff: string; diffHash?: string };
 
     persistedIteration.diffHash ??= hashDiff(iteration.diff);
   }
 
-  return review;
+  return persistedReview as ReviewRecord;
 }
 
 function hasDiscussion(review: ReviewRecord): boolean {

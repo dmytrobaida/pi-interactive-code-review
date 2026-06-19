@@ -1,6 +1,6 @@
 import type { ReviewFile } from "@web/review-file.js";
 import type { DraftComment, ReviewRecord } from "@web/types.js";
-import { isDelete, isInsert } from "react-diff-view";
+import { isDelete, isInsert, parseDiff } from "react-diff-view";
 
 export type DiffStats = {
   added: number;
@@ -10,6 +10,7 @@ export type DiffStats = {
 export type FileReviewMetrics = {
   anchorId: string;
   file: ReviewFile;
+  changedSinceLastReview: boolean;
   filePath: string;
   messages: number;
   stats: DiffStats;
@@ -34,6 +35,7 @@ export function getFileReviewMetrics(
 
       return {
         anchorId: getFileAnchorId(file),
+        changedSinceLastReview: isFileChangedSinceLastReview(file, review),
         file,
         filePath,
         messages: getFileMessageCount(filePath, drafts, review),
@@ -121,11 +123,39 @@ function getFileMessageCount(
     ),
   );
 
+  for (const resolution of review.resolutions) {
+    if (
+      resolution.addressedLocations?.some((location) => location.filePath === filePath) === true
+    ) {
+      fileResolutionIds.add(resolution.id);
+    }
+  }
+
   return (
     drafts.filter((draft) => draft.filePath === filePath).length +
     fileComments.length +
     fileResolutionIds.size
   );
+}
+
+function isFileChangedSinceLastReview(file: ReviewFile, review: ReviewRecord): boolean {
+  if (review.iterations.length < 2) {
+    return false;
+  }
+
+  const previousFiles = parseDiff(review.iterations.at(-2)?.diff ?? "");
+  const previousFile = previousFiles.find(
+    (item) => getMetricFilePath(item) === getMetricFilePath(file),
+  );
+
+  return (
+    previousFile === undefined ||
+    getComparableFileDiff(previousFile) !== getComparableFileDiff(file)
+  );
+}
+
+function getComparableFileDiff(file: ReviewFile): string {
+  return JSON.stringify(file.hunks);
 }
 
 function getMetricFilePath(file: ReviewFile): string {

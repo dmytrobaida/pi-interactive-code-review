@@ -3,10 +3,18 @@ import type {
   ReviewIteration,
   ReviewRecord,
   ReviewResolution,
+  ReviewResolutionLocation,
   ReviewSettings,
 } from "../review/types.js";
 
-export type { ReviewComment, ReviewIteration, ReviewRecord, ReviewResolution, ReviewSettings };
+export type {
+  ReviewComment,
+  ReviewIteration,
+  ReviewRecord,
+  ReviewResolution,
+  ReviewResolutionLocation,
+  ReviewSettings,
+};
 
 export type DraftComment = {
   id: string;

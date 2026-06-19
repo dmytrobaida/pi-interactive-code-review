@@ -1,7 +1,7 @@
-import { parseDiff } from "react-diff-view";
+import { getChangeKey, parseDiff } from "react-diff-view";
 import { describe, expect, it } from "vitest";
 
-import { getFilePath, getSelectedLine } from "./diffFileHelpers.js";
+import { getFilePath, getSelectedLine, getThreadWidgets } from "./diffFileHelpers.js";
 
 const addedFileDiff = `diff --git a/src/new.ts b/src/new.ts
 new file mode 100644
@@ -28,5 +28,37 @@ describe("diffFileHelpers", () => {
       line: 1,
       side: "new",
     });
+  });
+
+  it("adds agent resolution widgets to addressed diff locations", () => {
+    const [file] = parseDiff(addedFileDiff);
+    const [change] = file.hunks[0].changes;
+    const widgets = getThreadWidgets({
+      drafts: [],
+      file,
+      onAddDraft: () => undefined,
+      review: {
+        id: "review-1",
+        headSha: "head",
+        fileScope: "all",
+        status: "awaiting-review",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        comments: [],
+        resolutions: [
+          {
+            id: "resolution-1",
+            commentIds: ["general-comment"],
+            kind: "fixed",
+            summary: "Updated the changed line.",
+            addressedLocations: [{ filePath: "src/new.ts", line: 1, side: "new" }],
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        iterations: [],
+      },
+    });
+
+    expect(widgets).toHaveProperty(getChangeKey(change));
   });
 });
