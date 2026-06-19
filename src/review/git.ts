@@ -1,4 +1,10 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import ignore from "ignore";
+
+const DEFAULT_IGNORED_REVIEW_FILES = [".review/**", "node_modules/**"];
 
 /** Reads git state and generates review diffs against HEAD. */
 export class GitReviewSource {
@@ -56,9 +62,11 @@ export class GitReviewSource {
       throw new Error("Unable to list git changes for review.");
     }
 
-    return Array.from(new Set([...lines(tracked.stdout), ...lines(untracked.stdout)])).sort(
-      (a, b) => a.localeCompare(b),
+    const reviewableFiles = await this.filterReviewableFiles(
+      Array.from(new Set([...lines(tracked.stdout), ...lines(untracked.stdout)])),
     );
+
+    return reviewableFiles.sort((a, b) => a.localeCompare(b));
   }
 
   /**
@@ -68,11 +76,10 @@ export class GitReviewSource {
    * @returns Unified git diff text including tracked changes and untracked files as additions.
    */
   public async getDiff(files?: string[]): Promise<string> {
+    const reviewFiles = files ?? (await this.getChangedFiles());
     const args = ["diff", "--no-ext-diff", "--binary", "--find-renames", "-U3", "HEAD", "--"];
 
-    if (files !== undefined) {
-      args.push(...files);
-    }
+    args.push(...reviewFiles);
 
     const tracked = await this.pi.exec("git", args, { timeout: 10000 });
 
@@ -86,6 +93,18 @@ export class GitReviewSource {
     return [tracked.stdout, ...addedDiffs].filter((diff) => diff.trim().length > 0).join("\n");
   }
 
+  private async filterReviewableFiles(files: string[]): Promise<string[]> {
+    const matcher = ignore().add(DEFAULT_IGNORED_REVIEW_FILES);
+
+    try {
+      matcher.add(await readFile(path.join(this.cwd, ".gitignore"), "utf8"));
+    } catch {
+      // A project without .gitignore should still use the built-in review filters.
+    }
+
+    return matcher.filter(files);
+  }
+
   private async getUntrackedFiles(files?: string[]): Promise<string[]> {
     const result = await this.pi.exec("git", ["ls-files", "--others", "--exclude-standard"], {
       timeout: 5000,
@@ -97,7 +116,9 @@ export class GitReviewSource {
 
     const allowed = files === undefined ? undefined : new Set(files);
 
-    return lines(result.stdout).filter((file) => allowed === undefined || allowed.has(file));
+    return (await this.filterReviewableFiles(lines(result.stdout))).filter(
+      (file) => allowed === undefined || allowed.has(file),
+    );
   }
 
   private async getAddedFileDiff(file: string): Promise<string> {

@@ -11,6 +11,7 @@ const DEFAULT_SETTINGS: ReviewSettings = {
   autoOpenBrowser: true,
   commentMode: "batch",
   diffView: "split",
+  showHistoricalDiscussions: true,
 };
 
 /** Manages project-local review settings and `.review` directory paths. */

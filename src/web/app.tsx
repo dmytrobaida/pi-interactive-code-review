@@ -2,7 +2,7 @@ import type { FC } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { parseDiff } from "react-diff-view";
 
-import { fetchReview } from "./api.js";
+import { fetchReview, getReviewApiUrl } from "./api.js";
 import { ReviewPage } from "./components/review-page/index.js";
 import type { DraftComment, ReviewRecord, ReviewSettings } from "./types.js";
 
@@ -13,6 +13,7 @@ import type { DraftComment, ReviewRecord, ReviewSettings } from "./types.js";
  */
 export const App: FC = () => {
   const [review, setReview] = useState<ReviewRecord>();
+  const [historicalReviews, setHistoricalReviews] = useState<ReviewRecord[]>([]);
   const [settings, setSettings] = useState<ReviewSettings>();
   const [drafts, setDrafts] = useState<DraftComment[]>([]);
   const [generalComment, setGeneralComment] = useState("");
@@ -22,6 +23,7 @@ export const App: FC = () => {
     try {
       const payload = await fetchReview();
 
+      setHistoricalReviews(payload.historicalReviews);
       setReview(payload.review);
       setSettings(payload.settings);
       setError(undefined);
@@ -48,6 +50,7 @@ export const App: FC = () => {
       files={files}
       generalComment={generalComment}
       onDraftsChange={setDrafts}
+      historicalReviews={historicalReviews}
       onGeneralCommentChange={setGeneralComment}
       onReload={reload}
       review={review}
@@ -60,7 +63,7 @@ function useReviewUpdates(reload: () => Promise<void>): void {
   useEffect(() => {
     void reload();
 
-    const events = new EventSource("/api/events");
+    const events = new EventSource(getReviewApiUrl("/api/events"));
 
     events.addEventListener("review-updated", () => {
       void reload();

@@ -206,10 +206,15 @@ export class ReviewCoordinator {
 
   private async ensureServer(review: ReviewRecord): Promise<string> {
     this.server ??= new ReviewServer({
+      getHistoricalReviews: (activeReview, settings): Promise<ReviewRecord[]> =>
+        settings.showHistoricalDiscussions
+          ? this.reviewStore.listHistorical(activeReview.id)
+          : Promise.resolve([]),
       getReview: (): ReviewRecord | undefined => this.currentReview,
       getSettings: (): Promise<ReviewSettings> => this.getSettings(),
       submitComments: (comments): Promise<void> => this.submitComments(comments),
       approve: (): Promise<void> => this.approve(),
+      updateSettings: (settings): Promise<void> => this.updateSettings(settings),
     });
 
     const baseUrl = await this.server.start();
@@ -239,6 +244,13 @@ export class ReviewCoordinator {
     }
 
     this.currentReview = await this.reviewStore.approve(this.currentReview);
+  }
+
+  private async updateSettings(settings: Partial<ReviewSettings>): Promise<void> {
+    const current = await this.getSettings();
+
+    this.settings = { ...current, ...settings };
+    await this.settingsStore.save(this.settings);
   }
 
   private async refreshReviewAfterAgent(ctx: ExtensionContext): Promise<void> {
@@ -274,6 +286,7 @@ export class ReviewCoordinator {
       `autoOpenBrowser: ${String(settings.autoOpenBrowser)}`,
       `commentMode: ${settings.commentMode}`,
       `diffView: ${settings.diffView}`,
+      `showHistoricalDiscussions: ${String(settings.showHistoricalDiscussions)}`,
     ]);
 
     if (choice === undefined) {
@@ -288,6 +301,8 @@ export class ReviewCoordinator {
       settings.commentMode = settings.commentMode === "batch" ? "interactive" : "batch";
     } else if (choice.startsWith("diffView")) {
       settings.diffView = settings.diffView === "split" ? "unified" : "split";
+    } else if (choice.startsWith("showHistoricalDiscussions")) {
+      settings.showHistoricalDiscussions = !settings.showHistoricalDiscussions;
     }
 
     await this.settingsStore.save(settings);

@@ -1,26 +1,33 @@
 import type { FC } from "react";
 
 import type { ReviewFile } from "../../../review-file.js";
-import type { ReviewRecord, ReviewSettings } from "../../../types.js";
-import { AwaitingAgentBanner } from "./AwaitingAgentBanner.js";
+import type { DraftComment, ReviewRecord, ReviewSettings } from "../../../types.js";
 import { DiffFile } from "./DiffFile.js";
 
 type DiffListProps = {
+  drafts: DraftComment[];
   files: ReviewFile[];
+  onAddDraft: (comment: DraftComment) => void;
   review: ReviewRecord;
-  settings: ReviewSettings;
+  viewType: ReviewSettings["diffView"];
 };
 
 /**
- * Renders status and all changed files in the active review iteration.
- * @returns Rendered React element.
+ * Renders all changed files in the active review iteration.
  *
+ * @returns Rendered React element.
  */
-export const DiffList: FC<DiffListProps> = ({ files, review, settings }) => (
+export const DiffList: FC<DiffListProps> = ({ drafts, files, onAddDraft, review, viewType }) => (
   <section className="space-y-6">
-    {review.status === "awaiting-agent" ? <AwaitingAgentBanner /> : undefined}
     {files.map((file) => (
-      <DiffFile file={file} key={`${file.oldPath}-${file.newPath}`} settings={settings} />
+      <DiffFile
+        drafts={drafts}
+        file={file}
+        key={`${file.oldPath}-${file.newPath}`}
+        onAddDraft={onAddDraft}
+        review={review}
+        viewType={viewType}
+      />
     ))}
   </section>
 );

@@ -7,5 +7,75 @@
 }
 
 .diff-gutter {
+  min-width: 4.5rem;
   user-select: none;
+}
+
+.diff-line:hover .diff-comment-plus,
+.diff-gutter:hover .diff-comment-plus {
+  opacity: 1;
+}
+
+.diff-comment-gutter {
+  cursor: pointer;
+}
+
+.diff-widget {
+  background: #eff6ff;
+}
+
+.diff-code-edit {
+  background-color: rgb(250 204 21 / 0.35);
+  border-radius: 0.125rem;
+}
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: #6b7280;
+}
+
+.token.punctuation {
+  color: #475569;
+}
+
+.token.property,
+.token.tag,
+.token.boolean,
+.token.number,
+.token.constant,
+.token.symbol {
+  color: #b45309;
+}
+
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin {
+  color: #047857;
+}
+
+.token.operator,
+.token.entity,
+.token.url,
+.token.variable {
+  color: #334155;
+}
+
+.token.atrule,
+.token.attr-value,
+.token.function,
+.token.class-name {
+  color: #2563eb;
+}
+
+.token.keyword {
+  color: #7c3aed;
+}
+
+.token.regex,
+.token.important {
+  color: #be123c;
 }

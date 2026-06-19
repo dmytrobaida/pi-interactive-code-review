@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { SettingsStore } from "./settings.js";
@@ -68,6 +68,24 @@ export class ReviewStore {
     const content = await readFile(this.getReviewPath(id), "utf8");
 
     return JSON.parse(content) as ReviewRecord;
+  }
+
+  /**
+   * Loads historical reviews for optional cross-review discussion context.
+   *
+   * @param activeReviewId Review id to exclude from historical results.
+   * @returns Previously persisted reviews ordered from oldest to newest.
+   */
+  public async listHistorical(activeReviewId: string): Promise<ReviewRecord[]> {
+    await this.settingsStore.ensureDirectories();
+    const entries = await readdir(this.settingsStore.reviewsDir);
+    const reviewIds = entries
+      .filter((entry) => entry.endsWith(".json"))
+      .map((entry) => entry.replace(/\.json$/, ""))
+      .filter((id) => id !== activeReviewId)
+      .sort();
+
+    return Promise.all(reviewIds.map((id) => this.load(id)));
   }
 
   /**

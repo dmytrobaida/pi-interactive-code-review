@@ -1,4 +1,26 @@
-import type { DraftComment, ReviewPayload } from "./types.js";
+import type { DraftComment, ReviewPayload, ReviewSettings } from "./types.js";
+
+function getApiUrl(path: string): string {
+  if (window.location.protocol === "http:" && window.location.hostname.length > 0) {
+    return new URL(path, window.location.origin).toString();
+  }
+
+  if (window.location.port.length > 0) {
+    return `http://127.0.0.1:${window.location.port}${path}`;
+  }
+
+  return path;
+}
+
+/**
+ * Builds an absolute URL for local review API requests.
+ *
+ * @param path API route path beginning with `/`.
+ * @returns Browser-safe URL for the local review server.
+ */
+export function getReviewApiUrl(path: string): string {
+  return getApiUrl(path);
+}
 
 /**
  * Fetches the current review payload and project review settings from the local server.
@@ -6,7 +28,7 @@ import type { DraftComment, ReviewPayload } from "./types.js";
  * @returns Active review payload consumed by the browser UI.
  */
 export async function fetchReview(): Promise<ReviewPayload> {
-  const response = await fetch("/api/review");
+  const response = await fetch(getApiUrl("/api/review"));
 
   if (!response.ok) {
     throw new Error("Unable to load review.");
@@ -21,7 +43,7 @@ export async function fetchReview(): Promise<ReviewPayload> {
  * @param comments Line and general comments collected in the review UI.
  */
 export async function submitComments(comments: DraftComment[]): Promise<void> {
-  const response = await fetch("/api/comments", {
+  const response = await fetch(getApiUrl("/api/comments"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -39,9 +61,26 @@ export async function submitComments(comments: DraftComment[]): Promise<void> {
   }
 }
 
+/**
+ * Persists project review settings changed from the browser UI.
+ *
+ * @param settings Partial settings update to save server-side.
+ */
+export async function updateReviewSettings(settings: Partial<ReviewSettings>): Promise<void> {
+  const response = await fetch(getApiUrl("/api/settings"), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to update review settings.");
+  }
+}
+
 /** Marks the active review as approved on the extension server. */
 export async function approveReview(): Promise<void> {
-  const response = await fetch("/api/approve", { method: "POST" });
+  const response = await fetch(getApiUrl("/api/approve"), { method: "POST" });
 
   if (!response.ok) {
     throw new Error("Unable to approve review.");

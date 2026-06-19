@@ -17,10 +17,12 @@ export type SubmittedCommentInput = {
 };
 
 export type ReviewServerHandlers = {
+  getHistoricalReviews: (review: ReviewRecord, settings: ReviewSettings) => Promise<ReviewRecord[]>;
   getReview: () => ReviewRecord | undefined;
   getSettings: () => Promise<ReviewSettings>;
   submitComments: (comments: SubmittedCommentInput[]) => Promise<void>;
   approve: () => Promise<void>;
+  updateSettings: (settings: Partial<ReviewSettings>) => Promise<void>;
 };
 
 /** Hosts the local browser review UI, JSON APIs, and server-sent updates. */
@@ -74,7 +76,11 @@ export class ReviewServer {
    */
   public publish(type: string): void {
     for (const client of this.clients) {
-      client.enqueue(`event: ${type}\ndata: {}\n\n`);
+      try {
+        client.enqueue(`event: ${type}\ndata: {}\n\n`);
+      } catch {
+        this.clients.delete(client);
+      }
     }
   }
 
@@ -88,7 +94,13 @@ export class ReviewServer {
         return context.json({ error: "No active review" }, 404);
       }
 
-      return context.json({ review, settings: await this.handlers.getSettings() });
+      const settings = await this.handlers.getSettings();
+
+      return context.json({
+        historicalReviews: await this.handlers.getHistoricalReviews(review, settings),
+        review,
+        settings,
+      });
     });
 
     app.post("/api/comments", async (context) => {
@@ -108,28 +120,16 @@ export class ReviewServer {
       return context.json({ ok: true });
     });
 
-    app.get("/api/events", () => {
-      let client: ReadableStreamDefaultController<string> | undefined;
-      const stream = new ReadableStream<string>({
-        start: (controller): void => {
-          client = controller;
-          this.clients.add(controller);
-          controller.enqueue("event: connected\ndata: {}\n\n");
-        },
-        cancel: (): void => {
-          if (client !== undefined) {
-            this.clients.delete(client);
-          }
-        },
-      });
+    app.patch("/api/settings", async (context) => {
+      const body: unknown = await context.req.json();
 
-      return new Response(stream, {
-        headers: {
-          "Cache-Control": "no-cache",
-          "Content-Type": "text/event-stream",
-        },
-      });
+      await this.handlers.updateSettings(parseSettingsUpdate(body));
+      this.publish("review-updated");
+
+      return context.json({ ok: true });
     });
+
+    app.get("/api/events", () => this.createEventsResponse());
 
     app.get("/*", async (context) => {
       const response = await readStaticAsset(context.req.path);
@@ -138,6 +138,47 @@ export class ReviewServer {
     });
 
     return app;
+  }
+
+  private createEventsResponse(): Response {
+    let client: ReadableStreamDefaultController<string> | undefined;
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    const stream = new ReadableStream<string>({
+      start: (controller): void => {
+        client = controller;
+        this.clients.add(controller);
+        controller.enqueue("event: connected\ndata: {}\n\n");
+        heartbeat = setInterval(() => {
+          try {
+            controller.enqueue(": heartbeat\n\n");
+          } catch {
+            this.clients.delete(controller);
+
+            if (heartbeat !== undefined) {
+              clearInterval(heartbeat);
+            }
+          }
+        }, 15000);
+      },
+      cancel: (): void => {
+        if (client !== undefined) {
+          this.clients.delete(client);
+        }
+
+        if (heartbeat !== undefined) {
+          clearInterval(heartbeat);
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "Content-Type": "text/event-stream",
+        "X-Accel-Buffering": "no",
+      },
+    });
   }
 }
 
@@ -166,6 +207,21 @@ function getWebRoot(): string {
   const packageRoot = path.resolve(currentDir, "../..");
 
   return path.join(packageRoot, "dist-web");
+}
+
+function parseSettingsUpdate(body: unknown): Partial<ReviewSettings> {
+  if (!isRecord(body)) {
+    return {};
+  }
+
+  return {
+    ...(body.diffView === "split" || body.diffView === "unified"
+      ? { diffView: body.diffView }
+      : {}),
+    ...(typeof body.showHistoricalDiscussions === "boolean"
+      ? { showHistoricalDiscussions: body.showHistoricalDiscussions }
+      : {}),
+  };
 }
 
 function parseSubmittedComments(body: unknown): SubmittedCommentInput[] {

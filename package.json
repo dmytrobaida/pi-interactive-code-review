@@ -55,9 +55,11 @@
     "@hono/node-server": "^2.0.5",
     "diff": "^9.0.0",
     "hono": "^4.12.26",
+    "ignore": "^7.0.5",
     "open": "^11.0.0",
     "react": "^19.2.7",
     "react-diff-view": "^3.3.3",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "refractor": "^5.0.0"
   }
 }

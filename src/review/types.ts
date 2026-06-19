@@ -5,6 +5,7 @@ export type ReviewSettings = {
   autoOpenBrowser: boolean;
   commentMode: "batch" | "interactive";
   diffView: "split" | "unified";
+  showHistoricalDiscussions: boolean;
 };
 
 export type ReviewComment = {

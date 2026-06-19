@@ -32,6 +32,7 @@ export type ReviewSettings = {
   autoOpenBrowser: boolean;
   commentMode: "batch" | "interactive";
   diffView: "split" | "unified";
+  showHistoricalDiscussions: boolean;
 };
 
 export type ReviewRecord = {
@@ -57,6 +58,7 @@ export type DraftComment = {
 };
 
 export type ReviewPayload = {
+  historicalReviews: ReviewRecord[];
   review: ReviewRecord;
   settings: ReviewSettings;
 };
