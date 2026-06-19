@@ -13,23 +13,41 @@ function getApiUrl(path: string): string {
 }
 
 function getBrowserBaseUrl(): string | undefined {
-  const { host, hostname, port, protocol } = window.location;
+  const port = getLocalReviewPort();
 
-  if (protocol !== "http:" && protocol !== "https:") {
-    return port.length > 0 ? `http://127.0.0.1:${port}` : undefined;
+  if (port !== undefined) {
+    return `http://127.0.0.1:${port}`;
   }
 
-  if (host.length > 0 && !host.startsWith(":")) {
+  const { host, protocol } = window.location;
+
+  if ((protocol === "http:" || protocol === "https:") && host.length > 0 && !host.startsWith(":")) {
     return `${protocol}//${host}`;
   }
 
-  if (hostname.length > 0) {
-    const resolvedHost = port.length > 0 ? `${hostname}:${port}` : hostname;
+  return undefined;
+}
 
-    return `${protocol}//${resolvedHost}`;
+function getLocalReviewPort(): string | undefined {
+  const { host, href, port } = window.location;
+
+  if (isPort(port)) {
+    return port;
   }
 
-  return port.length > 0 ? `http://127.0.0.1:${port}` : undefined;
+  const hostPort = /:(\d+)$/.exec(host)?.[1];
+
+  if (hostPort !== undefined && isPort(hostPort)) {
+    return hostPort;
+  }
+
+  const hrefPort = /^https?:\/\/[^/]*:(\d+)(?:\/|$)/.exec(href)?.[1];
+
+  return hrefPort !== undefined && isPort(hrefPort) ? hrefPort : undefined;
+}
+
+function isPort(value: string): boolean {
+  return /^\d+$/.test(value);
 }
 
 /**

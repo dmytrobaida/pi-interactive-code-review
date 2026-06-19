@@ -1,6 +1,6 @@
 {
   "name": "@dbaida/pi-interactive-code-review",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Pi extension for starting an interactive code review after agent-generated changes.",
   "type": "module",
   "private": false,

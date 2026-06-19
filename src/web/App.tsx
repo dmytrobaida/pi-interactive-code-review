@@ -107,16 +107,18 @@ function useBrowserRoute(): Route {
     };
   }, []);
 
-  const match = /^\/review\/([^/]+)\/(conversation|files)$/.exec(path);
+  return useMemo(() => {
+    const match = /^\/review\/([^/]+)\/(conversation|files)$/.exec(path);
 
-  if (match !== null) {
-    return {
-      id: decodeURIComponent(match[1]),
-      name: match[2] === "files" ? "files" : "conversation",
-    };
-  }
+    if (match !== null) {
+      return {
+        id: decodeURIComponent(match[1]),
+        name: match[2] === "files" ? "files" : "conversation",
+      };
+    }
 
-  return { name: "reviews" };
+    return { name: "reviews" };
+  }, [path]);
 }
 
 function useHashAnchorScroll(reviewId: string | undefined, fileCount: number): void {
