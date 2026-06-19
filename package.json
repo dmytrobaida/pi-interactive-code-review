@@ -1,14 +1,32 @@
 {
   "name": "@dbaida/pi-interactive-code-review",
-  "version": "1.0.3",
-  "description": "Pi extension for starting an interactive code review after agent-generated changes.",
+  "version": "1.0.4",
+  "description": "Interactive browser-based code review extension for Pi agent workflows.",
   "type": "module",
   "private": false,
   "license": "MIT",
+  "author": {
+    "name": "Dmytro Baida",
+    "email": "dmytrobaida@outlook.com",
+    "url": "https://github.com/dmytrobaida"
+  },
+  "homepage": "https://github.com/dmytrobaida/pi-interactive-code-review#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dmytrobaida/pi-interactive-code-review.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dmytrobaida/pi-interactive-code-review/issues"
+  },
   "keywords": [
     "pi-package",
     "pi-extension",
-    "code-review"
+    "pi",
+    "interactive-review",
+    "code-review",
+    "ai-code-review",
+    "agent-review",
+    "local-review"
   ],
   "files": [
     "src",
