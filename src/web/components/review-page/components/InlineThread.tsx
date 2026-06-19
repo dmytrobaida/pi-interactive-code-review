@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { DraftConversationMessage } from "./components/DraftConversationMessage.js";
 import { ConversationDiffSnippet } from "./ConversationDiffSnippet.js";
+import {
+  ConversationMessageBubble,
+  type ConversationSpeaker,
+} from "./ConversationMessageBubble.js";
 import { InlineCommentForm } from "./InlineCommentForm.js";
 
 type InlineThreadProps = {
@@ -220,36 +224,11 @@ type ConversationBubbleOptions = {
   isEarlier?: boolean;
   key: string;
   meta: string;
-  speaker: "agent" | "user";
+  speaker: ConversationSpeaker;
 };
 
 function renderConversationMessage(options: ConversationBubbleOptions): ReactNode {
-  const isUser = options.speaker === "user";
-  const bubbleClassName = getBubbleClassName(options.speaker, options.isEarlier === true);
-  const metaClassName = isUser ? "text-blue-800" : "text-emerald-800";
-
-  return (
-    <div className={`rounded-lg border px-3 py-2 shadow-sm ${bubbleClassName}`} key={options.key}>
-      <div className={`text-xs font-medium ${metaClassName}`}>{options.meta}</div>
-      {options.isEarlier === true ? (
-        <p className="mt-1 text-xs text-slate-500">
-          Earlier agent response. It may refer to a previous version of this line.
-        </p>
-      ) : undefined}
-      <p className="mt-1 whitespace-pre-wrap text-sm">{options.body}</p>
-      {options.footer}
-    </div>
-  );
-}
-
-function getBubbleClassName(speaker: "agent" | "user", isEarlier: boolean): string {
-  if (speaker === "user") {
-    return "border-blue-200 bg-blue-50 text-blue-950";
-  }
-
-  return isEarlier
-    ? "border-slate-200 bg-slate-50 text-slate-700 opacity-80"
-    : "border-emerald-200 bg-emerald-50 text-emerald-950";
+  return <ConversationMessageBubble {...options} />;
 }
 
 function getLatestResolutionId(resolutions: ThreadResolution[]): string | undefined {
