@@ -30,8 +30,6 @@ type InlineThreadProps = {
 
 /**
  * Shows a user/agent discussion next to the diff line it belongs to.
- *
- * @returns Rendered React element.
  */
 export const InlineThread: FC<InlineThreadProps> = ({
   comments,

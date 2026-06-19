@@ -8,8 +8,6 @@ import type { DraftComment, ReviewRecord, ReviewSettings } from "./types.js";
 
 /**
  * Renders the browser review application.
- *
- * @returns Root React application element.
  */
 export const App: FC = () => {
   const [review, setReview] = useState<ReviewRecord>();

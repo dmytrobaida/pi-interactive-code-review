@@ -35,7 +35,7 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@dbaida/eslint-config": "^1.0.3",
+    "@dbaida/eslint-config": "^1.0.4",
     "@earendil-works/pi-coding-agent": "^0.79.6",
     "@tailwindcss/vite": "^4.3.1",
     "@types/react": "^19.2.17",

@@ -30,7 +30,6 @@ type DiffFileProps = {
 
 /**
  * Renders one changed file with syntax highlighting and GitHub-style inline commenting.
- * @returns Rendered React element.
  */
 export const DiffFile: FC<DiffFileProps> = ({
   drafts,

@@ -6,8 +6,6 @@ type ConversationDiffSnippetProps = {
 
 /**
  * Renders a compact unified-diff snippet inside an agent conversation message.
- *
- * @returns Rendered React element.
  */
 export const ConversationDiffSnippet: FC<ConversationDiffSnippetProps> = ({ diff }) => (
   <div className="overflow-x-auto rounded border border-slate-200 bg-white font-mono text-xs">

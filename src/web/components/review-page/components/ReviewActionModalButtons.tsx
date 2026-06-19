@@ -13,8 +13,6 @@ type ReviewActionModalButtonsProps = {
 
 /**
  * Renders footer actions for approving or submitting the modal review.
- *
- * @returns Rendered React element.
  */
 export const ReviewActionModalButtons: FC<ReviewActionModalButtonsProps> = ({
   drafts,

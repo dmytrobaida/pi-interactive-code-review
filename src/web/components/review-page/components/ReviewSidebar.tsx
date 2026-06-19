@@ -13,7 +13,6 @@ type ReviewSidebarProps = {
 
 /**
  * Renders sticky review totals and draft summary while conversations stay inline on diff lines.
- * @returns Rendered React element.
  */
 export const ReviewSidebar: FC<ReviewSidebarProps> = ({ drafts, files, globalStats, review }) => (
   <aside className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto">

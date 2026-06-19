@@ -18,8 +18,6 @@ type InlineCommentFormProps = {
 
 /**
  * Renders an inline GitHub-style comment form under the selected diff line.
- *
- * @returns Rendered React element.
  */
 export const InlineCommentForm: FC<InlineCommentFormProps> = ({
   autoFocus = true,

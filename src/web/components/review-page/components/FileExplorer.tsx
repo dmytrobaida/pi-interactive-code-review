@@ -16,8 +16,6 @@ type TreeNode = {
 
 /**
  * Renders sticky file navigation that scrolls to each changed file.
- *
- * @returns Rendered React element.
  */
 export const FileExplorer: FC<FileExplorerProps> = ({ files }) => {
   const tree = useMemo(() => buildFileTree(files), [files]);

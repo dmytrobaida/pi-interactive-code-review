@@ -25,8 +25,6 @@ type ReviewPageProps = {
 
 /**
  * Renders the full review page layout.
- *
- * @returns Rendered React element.
  */
 export const ReviewPage: FC<ReviewPageProps> = ({
   drafts,

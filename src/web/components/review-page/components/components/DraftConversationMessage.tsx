@@ -12,8 +12,6 @@ type DraftConversationMessageProps = {
 
 /**
  * Renders a draft message inside its conversation thread with edit, ask, and remove actions.
- *
- * @returns Rendered React element.
  */
 export const DraftConversationMessage: FC<DraftConversationMessageProps> = ({
   draft,

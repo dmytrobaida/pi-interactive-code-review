@@ -16,8 +16,6 @@ const variantClassNames: Record<ButtonVariant, string> = {
 
 /**
  * Renders a consistently styled button used across the review UI.
- *
- * @returns Rendered React element.
  */
 export const Button: FC<ButtonProps> = ({
   className,

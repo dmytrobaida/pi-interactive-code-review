@@ -7,8 +7,6 @@ type DraftCommentItemProps = {
 
 /**
  * Renders one draft review comment in passive draft summaries.
- *
- * @returns Rendered React element.
  */
 export const DraftCommentItem: FC<DraftCommentItemProps> = ({ draft }) => (
   <li className="rounded border border-slate-200 p-2">

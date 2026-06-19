@@ -12,8 +12,6 @@ type ReviewHeaderProps = {
 
 /**
  * Renders review identity, status, the diff view toggle, and the combined review action.
- *
- * @returns Rendered React element.
  */
 export const ReviewHeader: FC<ReviewHeaderProps> = ({
   drafts,

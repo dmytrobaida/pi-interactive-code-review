@@ -20,8 +20,6 @@ type ReviewPageLayoutProps = {
 
 /**
  * Renders the three-column review workspace: explorer, diff, and summary.
- *
- * @returns Rendered React element.
  */
 export const ReviewPageLayout: FC<ReviewPageLayoutProps> = ({
   addDraft,

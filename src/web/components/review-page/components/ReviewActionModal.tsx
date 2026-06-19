@@ -20,8 +20,6 @@ type ReviewActionModalProps = {
 
 /**
  * Collects final review actions in one dialog: approve, general note, or submit comments.
- *
- * @returns Rendered React element.
  */
 export const ReviewActionModal: FC<ReviewActionModalProps> = (props) => {
   const { askGeneralComment, isAsking } = useGeneralCommentAsk(props);

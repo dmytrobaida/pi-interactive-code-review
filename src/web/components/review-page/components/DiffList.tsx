@@ -17,8 +17,6 @@ type DiffListProps = {
 
 /**
  * Renders all changed files in the active review iteration.
- *
- * @returns Rendered React element.
  */
 export const DiffList: FC<DiffListProps> = ({
   drafts,

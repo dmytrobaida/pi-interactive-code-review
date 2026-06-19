@@ -315,10 +315,10 @@
   resolved "https://registry.yarnpkg.com/@babel/runtime/-/runtime-7.29.7.tgz#12022450c45a4da6d8d8287b18a4ff2ddb23f768"
   integrity sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==
 
-"@dbaida/eslint-config@^1.0.3":
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/@dbaida/eslint-config/-/eslint-config-1.0.3.tgz#c3230600d00638cd0307e8201a5cfd0c8189f9c3"
-  integrity sha512-9UFPKz00qnIgipbnhYf/+xgclDodvjPyHEe/PqLob240Lm0svHyrrrumIYigJyw5epFeDrJTjddlxur17XvL4w==
+"@dbaida/eslint-config@^1.0.4":
+  version "1.0.4"
+  resolved "https://registry.yarnpkg.com/@dbaida/eslint-config/-/eslint-config-1.0.4.tgz#3a54469c89000f1eb505b381995db354422ae2a0"
+  integrity sha512-vDfS+R7fy1ljj67PDTSlEZM6rNHq1s3bZk8tRUHZGSPcT5bpxu7kqid5kpw08y5iQQKmMPaZCQXIbtKfE/Lnpw==
   dependencies:
     "@eslint/js" "^10.0.1"
     "@typescript-eslint/utils" "^8.61.1"
