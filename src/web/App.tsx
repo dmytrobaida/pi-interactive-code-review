@@ -140,9 +140,20 @@ function useReviewUpdates(reload: () => Promise<void>): void {
     void reload();
 
     const events = new EventSource(getReviewApiUrl("/api/events"));
+    let hasConnected = false;
+
+    events.addEventListener("connected", () => {
+      hasConnected = true;
+    });
 
     events.addEventListener("review-updated", () => {
       void reload();
+    });
+
+    events.addEventListener("error", () => {
+      if (!hasConnected) {
+        events.close();
+      }
     });
 
     return (): void => {

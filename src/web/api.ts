@@ -7,19 +7,29 @@ import type {
 } from "./types.js";
 
 function getApiUrl(path: string): string {
-  const { hostname, port, protocol } = window.location;
+  const baseUrl = getBrowserBaseUrl();
 
-  if ((protocol === "http:" || protocol === "https:") && hostname.length > 0) {
-    const host = port.length > 0 ? `${hostname}:${port}` : hostname;
+  return baseUrl === undefined ? path : new URL(path, baseUrl).toString();
+}
 
-    return new URL(path, `${protocol}//${host}`).toString();
+function getBrowserBaseUrl(): string | undefined {
+  const { host, hostname, port, protocol } = window.location;
+
+  if (protocol !== "http:" && protocol !== "https:") {
+    return port.length > 0 ? `http://127.0.0.1:${port}` : undefined;
   }
 
-  if (port.length > 0) {
-    return `http://127.0.0.1:${port}${path}`;
+  if (host.length > 0 && !host.startsWith(":")) {
+    return `${protocol}//${host}`;
   }
 
-  return path;
+  if (hostname.length > 0) {
+    const resolvedHost = port.length > 0 ? `${hostname}:${port}` : hostname;
+
+    return `${protocol}//${resolvedHost}`;
+  }
+
+  return port.length > 0 ? `http://127.0.0.1:${port}` : undefined;
 }
 
 /**

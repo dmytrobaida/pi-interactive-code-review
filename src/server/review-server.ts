@@ -229,11 +229,11 @@ async function readStaticAsset(requestPath: string): Promise<Response> {
   try {
     const content = await readFile(filePath);
 
-    return new Response(content, { headers: { "Content-Type": getContentType(filePath) } });
+    return new Response(content, { headers: getStaticAssetHeaders(filePath) });
   } catch {
     const fallback = await readFile(path.join(webRoot, "index.html"));
 
-    return new Response(fallback, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(fallback, { headers: getStaticAssetHeaders("index.html") });
   }
 }
 
@@ -310,6 +310,13 @@ function parseSubmittedComment(value: unknown): SubmittedCommentInput[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function getStaticAssetHeaders(filePath: string): Record<string, string> {
+  return {
+    "Cache-Control": "no-store",
+    "Content-Type": getContentType(filePath),
+  };
 }
 
 function getContentType(filePath: string): string {
