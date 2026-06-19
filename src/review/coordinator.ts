@@ -6,7 +6,7 @@ import { ReviewServer, type SubmittedCommentInput } from "../server/review-serve
 import { GitReviewSource } from "./git.js";
 import { buildReviewSubmissionPrompt } from "./prompts.js";
 import { SettingsStore } from "./settings.js";
-import { ReviewStore } from "./store.js";
+import { hashDiff, ReviewStore } from "./store.js";
 import type { ReviewRecord, ReviewSettings } from "./types.js";
 
 const REVIEW_COMMAND = "review-generated-code";
@@ -39,6 +39,8 @@ export class ReviewCoordinator {
 
   /** Registers event handlers, slash commands, and review-related agent tools. */
   public register(): void {
+    void this.reviewStore.cleanupInactiveReviews();
+
     this.pi.on("tool_call", (event): void => {
       if (event.toolName === "write" || event.toolName === "edit") {
         this.changedSinceLastOffer = true;
@@ -170,10 +172,8 @@ export class ReviewCoordinator {
   ): Promise<void> {
     try {
       await this.git.requireGitRepo();
-      const review =
-        this.currentReview === undefined || this.currentReview.status === "approved"
-          ? await this.createReview()
-          : this.currentReview;
+      await this.reviewStore.cleanupInactiveReviews(this.currentReview?.id);
+      const review = await this.getReviewToOpen();
       const url = await this.ensureServer(review);
 
       if (shouldOpenBrowser) {
@@ -187,6 +187,38 @@ export class ReviewCoordinator {
         "error",
       );
     }
+  }
+
+  private async getReviewToOpen(): Promise<ReviewRecord> {
+    if (
+      this.currentReview === undefined ||
+      this.currentReview.status === "approved" ||
+      this.currentReview.status === "abandoned"
+    ) {
+      return this.createReview();
+    }
+
+    if (this.currentReview.status === "awaiting-agent") {
+      return this.currentReview;
+    }
+
+    const isFreshReview = await this.isCurrentReviewStillFresh(this.currentReview);
+
+    if (isFreshReview) {
+      return this.currentReview;
+    }
+
+    this.currentReview = await this.reviewStore.abandonOrDelete(this.currentReview);
+
+    return this.createReview();
+  }
+
+  private async isCurrentReviewStillFresh(review: ReviewRecord): Promise<boolean> {
+    const currentDiff = await this.git.getDiff();
+    const currentDiffHash = hashDiff(currentDiff);
+    const reviewDiffHash = review.iterations.at(-1)?.diffHash;
+
+    return reviewDiffHash === currentDiffHash;
   }
 
   private async createReview(): Promise<ReviewRecord> {

@@ -1,7 +1,8 @@
+import { approveReview, submitComments } from "@web/api.js";
+import { Button } from "@web/components/ui/index.js";
+import type { DraftComment, ReviewRecord } from "@web/types.js";
 import type { FC, ReactNode } from "react";
 
-import { approveReview, submitComments } from "../../../api.js";
-import type { DraftComment, ReviewRecord } from "../../../types.js";
 import { DraftCommentList } from "./DraftCommentList.js";
 import { getSubmittedComments, ReviewActionModalButtons } from "./ReviewActionModalButtons.js";
 
@@ -77,9 +78,9 @@ function renderModalHeader(onClose: () => void): ReactNode {
           Approve the changes or submit your drafted line comments for the agent.
         </p>
       </div>
-      <button className="rounded-md border border-slate-300 px-3 py-1 text-sm" onClick={onClose}>
+      <Button className="px-3 py-1 text-sm" onClick={onClose}>
         Close
-      </button>
+      </Button>
     </div>
   );
 }

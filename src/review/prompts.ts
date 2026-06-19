@@ -23,10 +23,15 @@ Please address these review comments. For each comment, either make the necessar
 }
 
 function formatComment(comment: ReviewComment): string {
-  const location =
-    comment.filePath === undefined
-      ? "General"
-      : `${comment.filePath}${comment.line === undefined ? "" : `:${comment.line.toString()}`} ${comment.side ?? "new"}`;
+  return `- id: ${comment.id}\n  location: ${formatLocation(comment)}\n  comment: ${comment.body}`;
+}
 
-  return `- id: ${comment.id}\n  location: ${location}\n  comment: ${comment.body}`;
+function formatLocation(comment: ReviewComment): string {
+  if (comment.filePath === undefined) {
+    return "General";
+  }
+
+  const lineSuffix = comment.line === undefined ? "" : `:${comment.line.toString()}`;
+
+  return `${comment.filePath}${lineSuffix} ${comment.side ?? "new"}`;
 }

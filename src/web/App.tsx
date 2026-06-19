@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseDiff } from "react-diff-view";
 
 import { fetchReview, getReviewApiUrl } from "./api.js";
@@ -19,7 +19,7 @@ export const App: FC = () => {
   const [generalComment, setGeneralComment] = useState("");
   const [error, setError] = useState<string>();
 
-  const reload = async (): Promise<void> => {
+  const reload = useCallback(async (): Promise<void> => {
     try {
       const payload = await fetchReview();
 
@@ -30,7 +30,7 @@ export const App: FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load review.");
     }
-  };
+  }, []);
 
   useReviewUpdates(reload);
 
@@ -49,8 +49,8 @@ export const App: FC = () => {
       drafts={drafts}
       files={files}
       generalComment={generalComment}
-      onDraftsChange={setDrafts}
       historicalReviews={historicalReviews}
+      onDraftsChange={setDrafts}
       onGeneralCommentChange={setGeneralComment}
       onReload={reload}
       review={review}

@@ -1,7 +1,7 @@
+import type { ReviewFile } from "@web/review-file.js";
+import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import type { FC } from "react";
 
-import type { ReviewFile } from "../../../review-file.js";
-import type { DraftComment, ReviewRecord, ReviewSettings } from "../../../types.js";
 import { DiffFile } from "./DiffFile.js";
 
 type DiffListProps = {

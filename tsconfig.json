@@ -9,6 +9,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@web/*": ["src/web/*"]
+    },
     "allowJs": true,
     "checkJs": true
   },

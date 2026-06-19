@@ -1,10 +1,10 @@
+import type { ReviewFile } from "@web/review-file.js";
+import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import type { FC, MouseEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import type { RenderGutter } from "react-diff-view";
-import { Diff, Hunk } from "react-diff-view";
+import { Diff, Hunk, isDelete } from "react-diff-view";
 
-import type { ReviewFile } from "../../../review-file.js";
-import type { DraftComment, ReviewRecord, ReviewSettings } from "../../../types.js";
 import {
   getFilePath,
   getSelectedLine,
@@ -128,8 +128,16 @@ function getSelectedLineWidget(options: WidgetOptions): ReactNode {
   );
 }
 
-const renderGutter: RenderGutter = ({ inHoverState, renderDefault, wrapInAnchor }) =>
-  wrapInAnchor(
+const renderGutter: RenderGutter = ({
+  change,
+  inHoverState,
+  renderDefault,
+  side,
+  wrapInAnchor,
+}) => {
+  const showCommentAction = side !== "old" || isDelete(change);
+
+  return wrapInAnchor(
     <button
       className="diff-comment-gutter inline-flex w-full items-center justify-end gap-1"
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
@@ -137,8 +145,11 @@ const renderGutter: RenderGutter = ({ inHoverState, renderDefault, wrapInAnchor 
       }}
       type="button"
     >
-      <span className="diff-comment-plus text-blue-600 opacity-0 transition-opacity">+</span>
+      {showCommentAction ? (
+        <span className="diff-comment-plus text-blue-600 opacity-0 transition-opacity">+</span>
+      ) : undefined}
       <span>{renderDefault()}</span>
-      {inHoverState ? <span className="sr-only">Add comment</span> : undefined}
+      {showCommentAction && inHoverState ? <span className="sr-only">Add comment</span> : undefined}
     </button>,
   );
+};

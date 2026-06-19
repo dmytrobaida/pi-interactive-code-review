@@ -2,9 +2,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import ignore from "ignore";
 
-const DEFAULT_IGNORED_REVIEW_FILES = [".review/**", "node_modules/**"];
+import { filterReviewableFiles } from "./file-filter.js";
 
 /** Reads git state and generates review diffs against HEAD. */
 export class GitReviewSource {
@@ -77,35 +76,45 @@ export class GitReviewSource {
    */
   public async getDiff(files?: string[]): Promise<string> {
     const reviewFiles = files ?? (await this.getChangedFiles());
-    const args = ["diff", "--no-ext-diff", "--binary", "--find-renames", "-U3", "HEAD", "--"];
 
-    args.push(...reviewFiles);
+    if (reviewFiles.length === 0) {
+      return "";
+    }
 
+    const args = [
+      "diff",
+      "--no-ext-diff",
+      "--binary",
+      "--find-renames",
+      "-U3",
+      "HEAD",
+      "--",
+      ...reviewFiles,
+    ];
     const tracked = await this.pi.exec("git", args, { timeout: 10000 });
 
     if (tracked.code !== 0) {
       throw new Error("Unable to generate git diff for review.");
     }
 
-    const untrackedFiles = await this.getUntrackedFiles(files);
+    const untrackedFiles = await this.getUntrackedFiles(reviewFiles);
     const addedDiffs = await Promise.all(untrackedFiles.map((file) => this.getAddedFileDiff(file)));
 
     return [tracked.stdout, ...addedDiffs].filter((diff) => diff.trim().length > 0).join("\n");
   }
 
   private async filterReviewableFiles(files: string[]): Promise<string[]> {
-    const matcher = ignore().add(DEFAULT_IGNORED_REVIEW_FILES);
-
     try {
-      matcher.add(await readFile(path.join(this.cwd, ".gitignore"), "utf8"));
+      return filterReviewableFiles(
+        files,
+        await readFile(path.join(this.cwd, ".gitignore"), "utf8"),
+      );
     } catch {
-      // A project without .gitignore should still use the built-in review filters.
+      return filterReviewableFiles(files);
     }
-
-    return matcher.filter(files);
   }
 
-  private async getUntrackedFiles(files?: string[]): Promise<string[]> {
+  private async getUntrackedFiles(files: string[]): Promise<string[]> {
     const result = await this.pi.exec("git", ["ls-files", "--others", "--exclude-standard"], {
       timeout: 5000,
     });
@@ -114,10 +123,10 @@ export class GitReviewSource {
       throw new Error("Unable to list untracked files for review.");
     }
 
-    const allowed = files === undefined ? undefined : new Set(files);
+    const allowed = new Set(files);
 
-    return (await this.filterReviewableFiles(lines(result.stdout))).filter(
-      (file) => allowed === undefined || allowed.has(file),
+    return (await this.filterReviewableFiles(lines(result.stdout))).filter((file) =>
+      allowed.has(file),
     );
   }
 

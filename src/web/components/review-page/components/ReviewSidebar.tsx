@@ -1,6 +1,6 @@
+import type { DraftComment, ReviewRecord } from "@web/types.js";
 import type { FC, ReactNode } from "react";
 
-import type { DraftComment, ReviewRecord } from "../../../types.js";
 import { AwaitingAgentBanner } from "./AwaitingAgentBanner.js";
 import { DraftCommentList } from "./DraftCommentList.js";
 import type { DiffStats, FileReviewMetrics } from "./reviewMetrics.js";
@@ -30,7 +30,7 @@ export const ReviewSidebar: FC<ReviewSidebarProps> = ({ drafts, files, globalSta
         {renderSummaryRow("Agent messages", review.resolutions.length.toString())}
       </dl>
       <p className="mt-3 text-xs text-slate-500">
-        Conversations stay on their diff lines. Click the same line to continue a discussion.
+        Conversations and replies stay on their diff lines.
       </p>
     </section>
     {drafts.length === 0 ? undefined : (

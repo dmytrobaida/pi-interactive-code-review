@@ -1,4 +1,4 @@
-export type ReviewStatus = "draft" | "awaiting-review" | "awaiting-agent" | "approved";
+export type ReviewStatus = "awaiting-review" | "awaiting-agent" | "approved" | "abandoned";
 
 export type ReviewSettings = {
   autoAskReview: boolean;
@@ -14,10 +14,13 @@ export type ReviewComment = {
   filePath?: string;
   line?: number;
   side?: "old" | "new";
-  status: "draft" | "submitted" | "resolved" | "answered";
+  status: "submitted" | "resolved" | "answered";
   createdAt: string;
   submittedAt?: string;
   resolutionId?: string;
+  sourceReviewId?: string;
+  sourceReviewStatus?: ReviewStatus;
+  canResubmit?: boolean;
 };
 
 export type ReviewResolution = {
@@ -33,6 +36,7 @@ export type ReviewIteration = {
   id: number;
   createdAt: string;
   diff: string;
+  diffHash: string;
   submittedCommentIds: string[];
   resolutionIds: string[];
 };

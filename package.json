@@ -21,8 +21,9 @@
     "prepack": "yarn build:web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "vitest run",
     "format": "prettier --write .",
-    "validate": "yarn typecheck && yarn build:web && yarn lint && prettier --check ."
+    "validate": "yarn typecheck && yarn test && yarn build:web && yarn lint && prettier --check ."
   },
   "pi": {
     "extensions": [
@@ -34,10 +35,9 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@dbaida/eslint-config": "^1.0.2",
+    "@dbaida/eslint-config": "^1.0.3",
     "@earendil-works/pi-coding-agent": "^0.79.6",
     "@tailwindcss/vite": "^4.3.1",
-    "@types/diff": "^8.0.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
@@ -48,12 +48,12 @@
     "tailwindcss": "^4.3.1",
     "typebox": "^1.2.16",
     "typescript": "^5.9.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^4.1.9"
   },
   "packageManager": "yarn@1.22.22",
   "dependencies": {
     "@hono/node-server": "^2.0.5",
-    "diff": "^9.0.0",
     "hono": "^4.12.26",
     "ignore": "^7.0.5",
     "open": "^11.0.0",

@@ -187,7 +187,7 @@ async function readStaticAsset(requestPath: string): Promise<Response> {
   const relativePath = requestPath === "/" ? "index.html" : requestPath.slice(1);
   const filePath = path.join(webRoot, relativePath);
 
-  if (!filePath.startsWith(webRoot)) {
+  if (isOutsideDirectory(filePath, webRoot)) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -214,14 +214,23 @@ function parseSettingsUpdate(body: unknown): Partial<ReviewSettings> {
     return {};
   }
 
-  return {
-    ...(body.diffView === "split" || body.diffView === "unified"
-      ? { diffView: body.diffView }
-      : {}),
-    ...(typeof body.showHistoricalDiscussions === "boolean"
-      ? { showHistoricalDiscussions: body.showHistoricalDiscussions }
-      : {}),
-  };
+  const settings: Partial<ReviewSettings> = {};
+
+  if (body.diffView === "split" || body.diffView === "unified") {
+    settings.diffView = body.diffView;
+  }
+
+  if (typeof body.showHistoricalDiscussions === "boolean") {
+    settings.showHistoricalDiscussions = body.showHistoricalDiscussions;
+  }
+
+  return settings;
+}
+
+function isOutsideDirectory(filePath: string, directory: string): boolean {
+  const relativePath = path.relative(directory, filePath);
+
+  return relativePath.startsWith("..") || path.isAbsolute(relativePath);
 }
 
 function parseSubmittedComments(body: unknown): SubmittedCommentInput[] {

@@ -1,7 +1,7 @@
+import { Button } from "@web/components/ui/index.js";
+import type { DraftComment } from "@web/types.js";
 import type { FC } from "react";
 import { useState } from "react";
-
-import type { DraftComment } from "../../../types.js";
 
 type InlineCommentFormProps = {
   autoFocus?: boolean;
@@ -60,19 +60,13 @@ export const InlineCommentForm: FC<InlineCommentFormProps> = ({
       />
       <div className="mt-2 flex justify-end gap-2">
         {onCancel === undefined ? undefined : (
-          <button
-            className="rounded-md border border-slate-300 px-3 py-1 text-sm"
-            onClick={onCancel}
-          >
+          <Button className="px-3 py-1 text-sm" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
-        <button
-          className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white"
-          onClick={submit}
-        >
+        <Button className="px-3 py-1 text-sm" onClick={submit} variant="primary">
           Add comment
-        </button>
+        </Button>
       </div>
     </div>
   );

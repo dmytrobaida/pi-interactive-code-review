@@ -1,15 +1,10 @@
+import type { ReviewFile } from "@web/review-file.js";
+import { syntaxHighlighter } from "@web/syntaxHighlighter.js";
+import type { DraftComment, ReviewComment, ReviewRecord, ReviewResolution } from "@web/types.js";
 import type { ReactNode } from "react";
-import type { ChangeData, ChangeEventArgs, HunkTokens, TokenNode } from "react-diff-view";
+import type { ChangeData, ChangeEventArgs, HunkTokens } from "react-diff-view";
 import { getChangeKey, isDelete, isInsert, isNormal, markEdits, tokenize } from "react-diff-view";
-import { refractor } from "refractor/all";
 
-import type { ReviewFile } from "../../../review-file.js";
-import type {
-  DraftComment,
-  ReviewComment,
-  ReviewRecord,
-  ReviewResolution,
-} from "../../../types.js";
 import { InlineThread } from "./InlineThread.js";
 
 export type SelectedLine = {
@@ -72,9 +67,11 @@ export function getSelectedLine(
 
   const line = getLineNumber(change, side);
 
-  return line === undefined
-    ? undefined
-    : { changeKey: getChangeKey(change), filePath, line, side: getCommentSide(change, side) };
+  if (line === undefined) {
+    return undefined;
+  }
+
+  return { changeKey: getChangeKey(change), filePath, line, side: getCommentSide(change, side) };
 }
 
 export function getFilePath(file: ReviewFile): string {
@@ -88,11 +85,18 @@ export function getFilePath(file: ReviewFile): string {
 export function getTokens(file: ReviewFile): HunkTokens {
   const language = getLanguage(getFilePath(file));
 
+  if (language === undefined) {
+    return tokenize(file.hunks, {
+      enhancers: [markEdits(file.hunks)],
+      highlight: false,
+    });
+  }
+
   return tokenize(file.hunks, {
     enhancers: [markEdits(file.hunks)],
-    ...(language === undefined
-      ? { highlight: false as const }
-      : { highlight: true as const, language, refractor: legacyRefractor }),
+    highlight: true,
+    language,
+    refractor: syntaxHighlighter,
   });
 }
 
@@ -161,9 +165,13 @@ function getThread(
   file: ReviewFile,
   item: DraftComment | ReviewComment,
 ): ThreadData | undefined {
+  if (item.line === undefined) {
+    return undefined;
+  }
+
   const changeKey = getChangeKeyForLine(file, item.line, item.side);
 
-  if (changeKey === undefined || item.line === undefined) {
+  if (changeKey === undefined) {
     return undefined;
   }
 
@@ -179,11 +187,6 @@ function getThread(
 
   return thread;
 }
-
-const legacyRefractor = {
-  highlight: (code: string, language: string): TokenNode[] =>
-    refractor.highlight(code, language).children,
-};
 
 function getLineNumber(change: ChangeData, side: ChangeEventArgs["side"]): number | undefined {
   if (isNormal(change)) {
@@ -246,7 +249,7 @@ function getLanguage(filePath: string): string | undefined {
     case "css":
       return "css";
     case "html":
-      return "html";
+      return "markup";
     case "json":
       return "json";
     case "md":

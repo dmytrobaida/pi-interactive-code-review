@@ -1,4 +1,5 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { SettingsStore } from "./settings.js";
@@ -37,6 +38,7 @@ export class ReviewStore {
           id: 1,
           createdAt: now,
           diff,
+          diffHash: hashDiff(diff),
           submittedCommentIds: [],
           resolutionIds: [],
         },
@@ -67,7 +69,7 @@ export class ReviewStore {
   public async load(id: string): Promise<ReviewRecord> {
     const content = await readFile(this.getReviewPath(id), "utf8");
 
-    return JSON.parse(content) as ReviewRecord;
+    return normalizeReview(JSON.parse(content) as ReviewRecord);
   }
 
   /**
@@ -78,14 +80,58 @@ export class ReviewStore {
    */
   public async listHistorical(activeReviewId: string): Promise<ReviewRecord[]> {
     await this.settingsStore.ensureDirectories();
-    const entries = await readdir(this.settingsStore.reviewsDir);
-    const reviewIds = entries
-      .filter((entry) => entry.endsWith(".json"))
-      .map((entry) => entry.replace(/\.json$/, ""))
-      .filter((id) => id !== activeReviewId)
-      .sort();
+    const reviewIds = (await this.listReviewIds()).filter((id) => id !== activeReviewId);
 
     return Promise.all(reviewIds.map((id) => this.load(id)));
+  }
+
+  /**
+   * Deletes empty pending reviews and marks comment-bearing pending reviews abandoned.
+   *
+   * @param activeReviewId Optional review id to leave untouched during cleanup.
+   * @returns Number of deleted and abandoned records.
+   */
+  public async cleanupInactiveReviews(
+    activeReviewId?: string,
+  ): Promise<{ abandoned: number; deleted: number }> {
+    await this.settingsStore.ensureDirectories();
+    const reviewIds = await this.listReviewIds();
+    let abandoned = 0;
+    let deleted = 0;
+
+    for (const id of reviewIds.filter((reviewId) => reviewId !== activeReviewId)) {
+      const review = await this.load(id);
+
+      if (review.status !== "awaiting-review") {
+        continue;
+      }
+
+      if (hasDiscussion(review)) {
+        await this.abandon(review);
+        abandoned += 1;
+      } else {
+        await unlink(this.getReviewPath(review.id));
+        deleted += 1;
+      }
+    }
+
+    return { abandoned, deleted };
+  }
+
+  /**
+   * Abandons a pending review or deletes it when it has no discussion history.
+   *
+   * @param review Review to abandon or delete.
+   * @returns Abandoned review when kept, otherwise undefined after deletion.
+   */
+  public async abandonOrDelete(review: ReviewRecord): Promise<ReviewRecord | undefined> {
+    if (!hasDiscussion(review)) {
+      await unlink(this.getReviewPath(review.id));
+
+      return undefined;
+    }
+
+    return this.abandon(review);
   }
 
   /**
@@ -133,6 +179,7 @@ export class ReviewStore {
       id: review.iterations.length + 1,
       createdAt: now,
       diff,
+      diffHash: hashDiff(diff),
       submittedCommentIds: [],
       resolutionIds: [],
     });
@@ -192,6 +239,23 @@ export class ReviewStore {
     return review;
   }
 
+  private async abandon(review: ReviewRecord): Promise<ReviewRecord> {
+    review.status = "abandoned";
+    review.updatedAt = new Date().toISOString();
+    await this.save(review);
+
+    return review;
+  }
+
+  private async listReviewIds(): Promise<string[]> {
+    const entries = await readdir(this.settingsStore.reviewsDir);
+
+    return entries
+      .filter((entry) => entry.endsWith(".json"))
+      .map((entry) => entry.replace(/\.json$/, ""))
+      .sort();
+  }
+
   private getReviewPath(id: string): string {
     return path.join(this.settingsStore.reviewsDir, `${id}.json`);
   }
@@ -202,4 +266,28 @@ function createTimestampId(): string {
     .toISOString()
     .replaceAll(":", "-")
     .replace(/\.\d{3}Z$/, "Z");
+}
+
+function normalizeReview(review: ReviewRecord): ReviewRecord {
+  for (const iteration of review.iterations) {
+    const persistedIteration = iteration as { diff: string; diffHash?: string };
+
+    persistedIteration.diffHash ??= hashDiff(iteration.diff);
+  }
+
+  return review;
+}
+
+function hasDiscussion(review: ReviewRecord): boolean {
+  return review.comments.length > 0 || review.resolutions.length > 0;
+}
+
+/**
+ * Creates a stable hash for comparing review diff snapshots.
+ *
+ * @param diff Unified diff text captured for a review iteration.
+ * @returns SHA-256 hex digest for the diff.
+ */
+export function hashDiff(diff: string): string {
+  return createHash("sha256").update(diff).digest("hex");
 }

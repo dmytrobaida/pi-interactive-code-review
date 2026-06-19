@@ -1,15 +1,11 @@
+import type { ReviewFile } from "@web/review-file.js";
+import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import type { FC } from "react";
-import { useMemo, useState } from "react";
 
-import { submitComments, updateReviewSettings } from "../../api.js";
-import type { ReviewFile } from "../../review-file.js";
-import type { DraftComment, ReviewRecord, ReviewSettings } from "../../types.js";
-import { DiffList } from "./components/DiffList.js";
-import { FileExplorer } from "./components/FileExplorer.js";
 import { ReviewActionModal } from "./components/ReviewActionModal.js";
 import { ReviewHeader } from "./components/ReviewHeader.js";
-import { getFileReviewMetrics, getGlobalDiffStats } from "./components/reviewMetrics.js";
-import { ReviewSidebar } from "./components/ReviewSidebar.js";
+import { ReviewPageLayout } from "./components/ReviewPageLayout.js";
+import { useReviewPageState } from "./useReviewPageState.js";
 
 type DraftsChangeHandler = (
   drafts: DraftComment[] | ((current: DraftComment[]) => DraftComment[]),
@@ -43,75 +39,46 @@ export const ReviewPage: FC<ReviewPageProps> = ({
   review,
   settings,
 }) => {
-  const [viewType, setViewType] = useState<ReviewSettings["diffView"]>(settings.diffView);
-  const [isActionModalOpen, setIsActionModalOpen] = useState(false);
-  const discussionReview = useMemo(
-    () => ({
-      ...review,
-      comments: [...historicalReviews.flatMap((item) => item.comments), ...review.comments],
-      resolutions: [
-        ...historicalReviews.flatMap((item) => item.resolutions),
-        ...review.resolutions,
-      ],
-    }),
-    [historicalReviews, review],
-  );
-  const fileMetrics = useMemo(
-    () => getFileReviewMetrics(files, drafts, discussionReview),
-    [discussionReview, drafts, files],
-  );
-  const globalStats = useMemo(() => getGlobalDiffStats(files), [files]);
+  const state = useReviewPageState({
+    drafts,
+    files,
+    historicalReviews,
+    onDraftsChange,
+    onReload,
+    review,
+    settings,
+  });
 
-  const changeViewType = (nextViewType: ReviewSettings["diffView"]): void => {
-    setViewType(nextViewType);
-    void updateReviewSettings({ diffView: nextViewType });
+  const openActionModal = (): void => {
+    state.setIsActionModalOpen(true);
   };
 
-  const addDraft = (draft: DraftComment): void => {
-    if (settings.commentMode === "interactive") {
-      void submitComments([draft]).then(onReload);
-
-      return;
-    }
-
-    onDraftsChange((current) => [...current, draft]);
+  const closeActionModal = (): void => {
+    state.setIsActionModalOpen(false);
   };
 
   return (
     <main className="min-h-screen bg-slate-100 text-slate-950">
       <ReviewHeader
         drafts={drafts}
-        onOpenActions={() => {
-          setIsActionModalOpen(true);
-        }}
-        onReload={onReload}
-        onViewTypeChange={changeViewType}
+        onOpenActions={openActionModal}
+        onViewTypeChange={state.changeViewType}
         review={review}
-        viewType={viewType}
+        viewType={state.viewType}
       />
-      <div className="grid w-full grid-cols-[300px_minmax(0,1fr)_280px] gap-4 px-4 py-6">
-        <FileExplorer files={fileMetrics} />
-        <DiffList
-          drafts={drafts}
-          files={fileMetrics.map((file) => file.file)}
-          onAddDraft={addDraft}
-          review={discussionReview}
-          viewType={viewType}
-        />
-        <ReviewSidebar
-          drafts={drafts}
-          files={fileMetrics}
-          globalStats={globalStats}
-          review={discussionReview}
-        />
-      </div>
+      <ReviewPageLayout
+        addDraft={state.addDraft}
+        drafts={drafts}
+        discussionReview={state.discussionReview}
+        fileMetrics={state.fileMetrics}
+        globalStats={state.globalStats}
+        viewType={state.viewType}
+      />
       <ReviewActionModal
         drafts={drafts}
         generalComment={generalComment}
-        isOpen={isActionModalOpen}
-        onClose={() => {
-          setIsActionModalOpen(false);
-        }}
+        isOpen={state.isActionModalOpen}
+        onClose={closeActionModal}
         onDraftsChange={(nextDrafts) => {
           onDraftsChange(nextDrafts);
         }}

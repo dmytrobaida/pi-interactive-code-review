@@ -1,6 +1,5 @@
+import type { DraftComment } from "@web/types.js";
 import type { FC } from "react";
-
-import type { DraftComment } from "../../../types.js";
 
 type DraftCommentListProps = {
   drafts: DraftComment[];

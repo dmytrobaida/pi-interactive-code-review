@@ -1,7 +1,6 @@
+import type { ReviewFile } from "@web/review-file.js";
+import type { DraftComment, ReviewRecord } from "@web/types.js";
 import { isDelete, isInsert } from "react-diff-view";
-
-import type { ReviewFile } from "../../../review-file.js";
-import type { DraftComment, ReviewRecord } from "../../../types.js";
 
 export type DiffStats = {
   added: number;
