@@ -3,7 +3,11 @@ import path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import open from "open";
 
-import { ReviewServer, type SubmittedCommentInput } from "../server/review-server.js";
+import {
+  type CommentSubmissionMode,
+  ReviewServer,
+  type SubmittedCommentInput,
+} from "../server/review-server.js";
 import { parseCodeReviewCommand, resolveSelectionFiles } from "./command.js";
 import { GitReviewSource, type ReviewFileSelection } from "./git.js";
 import { buildReviewSubmissionPrompt } from "./prompts.js";
@@ -18,6 +22,7 @@ export class ReviewCoordinator {
   private changedSinceLastOffer = false;
   private currentReview?: ReviewRecord;
   private currentTouchedFiles = new Set<string>();
+  private lastSubmissionMode: CommentSubmissionMode = "review";
   private lastTouchedFiles: string[] = [];
   private server?: ReviewServer;
   private settings?: ReviewSettings;
@@ -122,25 +127,27 @@ export class ReviewCoordinator {
 
     const settings = await this.getSettings();
 
-    if (
-      !settings.autoAskReview ||
-      !this.changedSinceLastOffer ||
-      this.currentReview?.status === "awaiting-review"
-    ) {
+    if (!this.changedSinceLastOffer || this.currentReview?.status === "awaiting-review") {
       return;
     }
 
     this.changedSinceLastOffer = false;
 
-    if (!ctx.hasUI) {
+    if (settings.autoAskReview) {
       await this.startOrOpenReview(ctx, settings.autoOpenBrowser, { scope: "all" });
+
+      return;
+    }
+
+    if (!ctx.hasUI) {
+      ctx.ui.notify("The agent changed files. Run /code-review to review them.", "info");
 
       return;
     }
 
     const shouldReview = await ctx.ui.confirm(
       "Review generated code?",
-      "The agent changed files. Open an interactive browser review?",
+      "The agent changed files. Start an interactive browser review?",
     );
 
     if (shouldReview) {
@@ -163,6 +170,8 @@ export class ReviewCoordinator {
 
       if (shouldOpenBrowser) {
         await open(url);
+      } else {
+        await this.offerBrowserOpen(ctx, url);
       }
 
       ctx.ui.notify(`Interactive review ready: ${url}`, "info");
@@ -171,6 +180,23 @@ export class ReviewCoordinator {
         error instanceof Error ? error.message : "Unable to start interactive review",
         "error",
       );
+    }
+  }
+
+  private async offerBrowserOpen(ctx: ExtensionContext, url: string): Promise<void> {
+    ctx.ui.notify(`Interactive review URL: ${url}`, "info");
+
+    if (!ctx.hasUI) {
+      return;
+    }
+
+    const shouldOpen = await ctx.ui.confirm(
+      "Open review in browser?",
+      `Press Enter to open the review page, or cancel and open it manually: ${url}`,
+    );
+
+    if (shouldOpen) {
+      await open(url);
     }
   }
 
@@ -238,7 +264,7 @@ export class ReviewCoordinator {
           : Promise.resolve([]),
       getReview: (): ReviewRecord | undefined => this.currentReview,
       getSettings: (): Promise<ReviewSettings> => this.getSettings(),
-      submitComments: (comments): Promise<void> => this.submitComments(comments),
+      submitComments: (comments, mode): Promise<void> => this.submitComments(comments, mode),
       approve: (): Promise<void> => this.approve(),
       updateSettings: (settings): Promise<void> => this.updateSettings(settings),
     });
@@ -250,11 +276,15 @@ export class ReviewCoordinator {
     return `${baseUrl}/review/${review.id}`;
   }
 
-  private async submitComments(comments: SubmittedCommentInput[]): Promise<void> {
+  private async submitComments(
+    comments: SubmittedCommentInput[],
+    mode: CommentSubmissionMode,
+  ): Promise<void> {
     if (this.currentReview === undefined || comments.length === 0) {
       return;
     }
 
+    this.lastSubmissionMode = mode;
     this.currentReview = await this.reviewStore.addSubmittedComments(this.currentReview, comments);
     const submittedIds = new Set(this.currentReview.iterations.at(-1)?.submittedCommentIds ?? []);
     const submitted = this.currentReview.comments.filter((comment) => submittedIds.has(comment.id));
@@ -290,6 +320,12 @@ export class ReviewCoordinator {
     this.server?.publish("review-updated");
 
     const settings = await this.getSettings();
+
+    if (this.lastSubmissionMode === "ask") {
+      this.lastSubmissionMode = "review";
+
+      return;
+    }
 
     if (ctx.hasUI) {
       const shouldReview = await ctx.ui.confirm(

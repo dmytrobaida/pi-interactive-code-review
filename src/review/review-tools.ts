@@ -19,6 +19,7 @@ type ReviewToolHandlers = {
  * @param pi Pi extension API that owns tool registration.
  * @param handlers Coordinator callbacks used by tool implementations.
  */
+// eslint-disable-next-line max-lines-per-function -- Tool schemas are easier to audit when kept beside their handlers.
 export function registerReviewTools(pi: ExtensionAPI, handlers: ReviewToolHandlers): void {
   pi.registerTool({
     name: "start_interactive_code_review",
@@ -39,7 +40,7 @@ export function registerReviewTools(pi: ExtensionAPI, handlers: ReviewToolHandle
     name: "record_interactive_review_resolution",
     label: "Record Review Resolution",
     description:
-      "Record how the agent addressed interactive review comments. Include addressedLocations for changed diff lines, especially when fixing a general comment.",
+      "Record how the agent addressed interactive review comments. Include addressedLocations for changed diff lines. If code changed, beforeAfter must be a small unified diff snippet, not a prose explanation.",
     parameters: Type.Object({
       commentIds: Type.Array(Type.String()),
       kind: Type.Union([Type.Literal("fixed"), Type.Literal("answered"), Type.Literal("wont-fix")]),
@@ -54,7 +55,12 @@ export function registerReviewTools(pi: ExtensionAPI, handlers: ReviewToolHandle
           }),
         ),
       ),
-      beforeAfter: Type.Optional(Type.String()),
+      beforeAfter: Type.Optional(
+        Type.String({
+          description:
+            "Small unified diff snippet for code changes. Do not use prose like 'Before:'/'After:' explanations.",
+        }),
+      ),
     }),
     execute: async (_toolCallId, params): Promise<ToolResult> => {
       if (handlers.getCurrentReview() === undefined) {

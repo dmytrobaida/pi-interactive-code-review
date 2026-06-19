@@ -1,7 +1,8 @@
-import { approveReview, submitComments } from "@web/api.js";
+import { approveReview, askAgent, submitComments } from "@web/api.js";
 import { Button } from "@web/components/ui/index.js";
 import type { DraftComment, ReviewRecord } from "@web/types.js";
 import type { FC, ReactNode } from "react";
+import { useState } from "react";
 
 import { DraftCommentList } from "./DraftCommentList.js";
 import { getSubmittedComments, ReviewActionModalButtons } from "./ReviewActionModalButtons.js";
@@ -23,6 +24,8 @@ type ReviewActionModalProps = {
  * @returns Rendered React element.
  */
 export const ReviewActionModal: FC<ReviewActionModalProps> = (props) => {
+  const { askGeneralComment, isAsking } = useGeneralCommentAsk(props);
+
   if (!props.isOpen) {
     return undefined;
   }
@@ -51,7 +54,12 @@ export const ReviewActionModal: FC<ReviewActionModalProps> = (props) => {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-6">
       <section className="w-full max-w-2xl rounded-xl bg-white p-5 shadow-2xl">
         {renderModalHeader(props.onClose)}
-        {renderReviewCommentField(props.onGeneralCommentChange, props.generalComment)}
+        {renderReviewCommentField({
+          isAsking,
+          onAsk: askGeneralComment,
+          onChange: props.onGeneralCommentChange,
+          value: props.generalComment,
+        })}
         <div className="mt-4">
           <h3 className="font-medium">Draft line comments</h3>
           <DraftCommentList drafts={props.drafts} />
@@ -69,6 +77,36 @@ export const ReviewActionModal: FC<ReviewActionModalProps> = (props) => {
   );
 };
 
+type GeneralCommentAsk = {
+  askGeneralComment: () => Promise<void>;
+  isAsking: boolean;
+};
+
+function useGeneralCommentAsk(props: ReviewActionModalProps): GeneralCommentAsk {
+  const [isAsking, setIsAsking] = useState(false);
+
+  return {
+    askGeneralComment: async (): Promise<void> => {
+      const body = props.generalComment.trim();
+
+      if (body.length === 0) {
+        return;
+      }
+
+      setIsAsking(true);
+
+      try {
+        await askAgent({ id: crypto.randomUUID(), body });
+        props.onGeneralCommentChange("");
+        await props.onReload();
+      } finally {
+        setIsAsking(false);
+      }
+    },
+    isAsking,
+  };
+}
+
 function renderModalHeader(onClose: () => void): ReactNode {
   return (
     <div className="flex items-start justify-between gap-4">
@@ -85,7 +123,14 @@ function renderModalHeader(onClose: () => void): ReactNode {
   );
 }
 
-function renderReviewCommentField(onChange: (value: string) => void, value: string): ReactNode {
+type GeneralCommentFieldOptions = {
+  isAsking: boolean;
+  onAsk: () => Promise<void>;
+  onChange: (value: string) => void;
+  value: string;
+};
+
+function renderReviewCommentField(options: GeneralCommentFieldOptions): ReactNode {
   return (
     <>
       <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="general-comment">
@@ -95,11 +140,24 @@ function renderReviewCommentField(onChange: (value: string) => void, value: stri
         className="mt-2 h-28 w-full rounded-md border border-slate-300 p-2"
         id="general-comment"
         onChange={(event) => {
-          onChange(event.target.value);
+          options.onChange(event.target.value);
         }}
         placeholder="Optional whole-review comment"
-        value={value}
+        value={options.value}
       />
+      <div className="mt-2 flex justify-end">
+        <Button
+          className="px-3 py-1 text-sm"
+          disabled={options.isAsking}
+          onClick={() => {
+            void options.onAsk();
+          }}
+          title="Ask the agent now without submitting the whole review. The agent can answer or change code immediately."
+          variant="link"
+        >
+          {options.isAsking ? "Asking…" : "Ask"}
+        </Button>
+      </div>
     </>
   );
 }

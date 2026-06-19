@@ -1,7 +1,6 @@
 import type { DraftComment, ReviewRecord } from "@web/types.js";
 import type { FC, ReactNode } from "react";
 
-import { AwaitingAgentBanner } from "./AwaitingAgentBanner.js";
 import { DraftCommentList } from "./DraftCommentList.js";
 import type { DiffStats, FileReviewMetrics } from "./reviewMetrics.js";
 
@@ -18,7 +17,6 @@ type ReviewSidebarProps = {
  */
 export const ReviewSidebar: FC<ReviewSidebarProps> = ({ drafts, files, globalStats, review }) => (
   <aside className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-4 overflow-y-auto">
-    {review.status === "awaiting-agent" ? <AwaitingAgentBanner /> : undefined}
     <section className="rounded-lg bg-white p-4 shadow">
       <h2 className="font-semibold">Review summary</h2>
       <dl className="mt-3 space-y-2 text-sm text-slate-600">
@@ -26,8 +24,7 @@ export const ReviewSidebar: FC<ReviewSidebarProps> = ({ drafts, files, globalSta
         {renderSummaryRow("Added", `+${globalStats.added.toString()}`, "text-emerald-700")}
         {renderSummaryRow("Deleted", `-${globalStats.deleted.toString()}`, "text-red-700")}
         {renderSummaryRow("Drafts", drafts.length.toString())}
-        {renderSummaryRow("Submitted", review.comments.length.toString())}
-        {renderSummaryRow("Agent messages", review.resolutions.length.toString())}
+        {renderSummaryRow("Messages", getTotalMessageCount(review).toString())}
       </dl>
       <p className="mt-3 text-xs text-slate-500">
         Conversations and replies stay on their diff lines.
@@ -41,6 +38,10 @@ export const ReviewSidebar: FC<ReviewSidebarProps> = ({ drafts, files, globalSta
     )}
   </aside>
 );
+
+function getTotalMessageCount(review: ReviewRecord): number {
+  return review.comments.length + review.resolutions.length;
+}
 
 function renderSummaryRow(label: string, value: string, valueClassName?: string): ReactNode {
   return (

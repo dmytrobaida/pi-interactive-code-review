@@ -43,7 +43,20 @@ export async function fetchReview(): Promise<ReviewPayload> {
  * @param comments Line and general comments collected in the review UI.
  */
 export async function submitComments(comments: DraftComment[]): Promise<void> {
-  const response = await fetch(getApiUrl("/api/comments"), {
+  await postComments("/api/comments", comments);
+}
+
+/**
+ * Sends one comment to the agent immediately without submitting the whole review batch.
+ *
+ * @param comment Comment or question to ask the agent about immediately.
+ */
+export async function askAgent(comment: DraftComment): Promise<void> {
+  await postComments("/api/ask", [comment]);
+}
+
+async function postComments(path: string, comments: DraftComment[]): Promise<void> {
+  const response = await fetch(getApiUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

@@ -1,4 +1,4 @@
-import { submitComments, updateReviewSettings } from "@web/api.js";
+import { askAgent, updateReviewSettings } from "@web/api.js";
 import type { ReviewFile } from "@web/review-file.js";
 import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import { useMemo, useState } from "react";
@@ -11,6 +11,9 @@ type DraftsChangeHandler = (
 
 type ReviewPageState = {
   addDraft: (draft: DraftComment) => void;
+  askDraft: (draft: DraftComment) => Promise<void>;
+  removeDraft: (draftId: string) => void;
+  updateDraft: (draft: DraftComment) => void;
   changeViewType: (nextViewType: ReviewSettings["diffView"]) => void;
   discussionReview: ReviewRecord;
   fileMetrics: ReturnType<typeof getFileReviewMetrics>;
@@ -54,9 +57,25 @@ export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageS
     void updateReviewSettings({ diffView: nextViewType });
   };
 
+  const removeDraft = (draftId: string): void => {
+    options.onDraftsChange((current) => current.filter((draft) => draft.id !== draftId));
+  };
+
+  const updateDraft = (updatedDraft: DraftComment): void => {
+    options.onDraftsChange((current) =>
+      current.map((draft) => (draft.id === updatedDraft.id ? updatedDraft : draft)),
+    );
+  };
+
+  const askDraft = async (draft: DraftComment): Promise<void> => {
+    await askAgent(draft);
+    removeDraft(draft.id);
+    await options.onReload();
+  };
+
   const addDraft = (draft: DraftComment): void => {
     if (options.settings.commentMode === "interactive") {
-      void submitComments([draft]).then(options.onReload);
+      void askDraft(draft);
 
       return;
     }
@@ -66,12 +85,15 @@ export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageS
 
   return {
     addDraft,
+    askDraft,
     changeViewType,
     discussionReview,
     fileMetrics,
     globalStats,
     isActionModalOpen,
+    removeDraft,
     setIsActionModalOpen,
+    updateDraft,
     viewType,
   };
 }

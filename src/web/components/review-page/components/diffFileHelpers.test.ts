@@ -37,6 +37,9 @@ describe("diffFileHelpers", () => {
       drafts: [],
       file,
       onAddDraft: () => undefined,
+      onAskDraft: () => Promise.resolve(),
+      onRemoveDraft: () => undefined,
+      onUpdateDraft: () => undefined,
       review: {
         id: "review-1",
         headSha: "head",

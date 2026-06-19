@@ -8,6 +8,37 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.typing-dot {
+  animation: typing-dot 1.2s infinite ease-in-out;
+  background: #64748b;
+  border-radius: 9999px;
+  display: inline-block;
+  height: 0.25rem;
+  width: 0.25rem;
+}
+
+.animation-delay-150 {
+  animation-delay: 150ms;
+}
+
+.animation-delay-300 {
+  animation-delay: 300ms;
+}
+
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-0.15rem);
+  }
+}
+
 .diff {
   font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",

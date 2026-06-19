@@ -24,6 +24,9 @@ export type ThreadWidgetOptions = {
   drafts: DraftComment[];
   file: ReviewFile;
   onAddDraft: (comment: DraftComment) => void;
+  onAskDraft: (comment: DraftComment) => Promise<void>;
+  onRemoveDraft: (draftId: string) => void;
+  onUpdateDraft: (draft: DraftComment) => void;
   review: ReviewRecord;
 };
 
@@ -31,6 +34,9 @@ export function getThreadWidgets({
   drafts,
   file,
   onAddDraft,
+  onAskDraft,
+  onRemoveDraft,
+  onUpdateDraft,
   review,
 }: ThreadWidgetOptions): Record<string, ReactNode> {
   const filePath = getFilePath(file);
@@ -54,8 +60,13 @@ export function getThreadWidgets({
         drafts={thread.drafts}
         filePath={filePath}
         key={changeKey}
+        defaultCollapsed={!hasRecentThreadActivity(thread, review)}
+        isAgentAnswering={review.status === "awaiting-agent"}
         line={thread.line}
         onAddDraft={onAddDraft}
+        onAskDraft={onAskDraft}
+        onRemoveDraft={onRemoveDraft}
+        onUpdateDraft={onUpdateDraft}
         resolutions={thread.resolutions}
         side={thread.side}
       />,
@@ -192,6 +203,33 @@ function addResolutionLocationsToThreads(
       }
     }
   }
+}
+
+function hasRecentThreadActivity(thread: ThreadData, review: ReviewRecord): boolean {
+  const iteration = getRecentDiscussionIteration(review);
+
+  if (iteration === undefined) {
+    return false;
+  }
+
+  const recentCommentIds = new Set(iteration.submittedCommentIds);
+  const recentResolutionIds = new Set(iteration.resolutionIds);
+
+  return (
+    thread.drafts.length > 0 ||
+    thread.comments.some((comment) => recentCommentIds.has(comment.id)) ||
+    thread.resolutions.some((item) => recentResolutionIds.has(item.resolution.id))
+  );
+}
+
+function getRecentDiscussionIteration(
+  review: ReviewRecord,
+): ReviewRecord["iterations"][number] | undefined {
+  return [...review.iterations]
+    .reverse()
+    .find(
+      (iteration) => iteration.submittedCommentIds.length > 0 || iteration.resolutionIds.length > 0,
+    );
 }
 
 function getThread(

@@ -7,8 +7,8 @@ const REVIEW_DIR = ".review";
 const CONFIG_FILE = "config.json";
 
 const DEFAULT_SETTINGS: ReviewSettings = {
-  autoAskReview: true,
-  autoOpenBrowser: true,
+  autoAskReview: false,
+  autoOpenBrowser: false,
   commentMode: "batch",
   diffView: "split",
   showHistoricalDiscussions: true,

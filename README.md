@@ -9,6 +9,7 @@ Pi extension package that opens a browser-based, GitHub PR-like review flow afte
 - Opens a local browser review page automatically.
 - Shows a split diff for the selected file scope.
 - Lets you draft line comments and a general review comment, then submit them as one review.
+- Lets you use Ask on a comment to call the agent immediately without submitting the whole review.
 - Sends review comments back to the agent.
 - Provides `record_interactive_review_resolution` so the agent records fixes/answers into `.review`.
 - Reopens the review loop after the agent addresses comments.

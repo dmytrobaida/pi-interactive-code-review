@@ -36,6 +36,8 @@ export const App: FC = () => {
 
   const files = useMemo(() => parseDiff(review?.iterations.at(-1)?.diff ?? ""), [review]);
 
+  useHashAnchorScroll(review?.id, files.length);
+
   if (error !== undefined) {
     return <div className="mx-auto max-w-3xl p-8 text-red-700">{error}</div>;
   }
@@ -58,6 +60,22 @@ export const App: FC = () => {
     />
   );
 };
+
+function useHashAnchorScroll(reviewId: string | undefined, fileCount: number): void {
+  useEffect(() => {
+    if (reviewId === undefined || fileCount === 0 || window.location.hash.length === 0) {
+      return;
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    });
+
+    return (): void => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [fileCount, reviewId]);
+}
 
 function useReviewUpdates(reload: () => Promise<void>): void {
   useEffect(() => {

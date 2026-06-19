@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { RenderGutter } from "react-diff-view";
 import { Diff, Hunk, isDelete } from "react-diff-view";
 
+import { resolveActiveComposerBeforeSwitch } from "./composerSwitch.js";
 import {
   getFilePath,
   getSelectedLine,
@@ -20,6 +21,9 @@ type DiffFileProps = {
   drafts: DraftComment[];
   file: ReviewFile;
   onAddDraft: (comment: DraftComment) => void;
+  onAskDraft: (comment: DraftComment) => Promise<void>;
+  onRemoveDraft: (draftId: string) => void;
+  onUpdateDraft: (draft: DraftComment) => void;
   review: ReviewRecord;
   viewType: ReviewSettings["diffView"];
 };
@@ -28,7 +32,16 @@ type DiffFileProps = {
  * Renders one changed file with syntax highlighting and GitHub-style inline commenting.
  * @returns Rendered React element.
  */
-export const DiffFile: FC<DiffFileProps> = ({ drafts, file, onAddDraft, review, viewType }) => {
+export const DiffFile: FC<DiffFileProps> = ({
+  drafts,
+  file,
+  onAddDraft,
+  onAskDraft,
+  onRemoveDraft,
+  onUpdateDraft,
+  review,
+  viewType,
+}) => {
   const filePath = getFilePath(file);
   const anchorId = getFileAnchorId(file);
   const [selectedLine, setSelectedLine] = useState<SelectedLine>();
@@ -36,31 +49,22 @@ export const DiffFile: FC<DiffFileProps> = ({ drafts, file, onAddDraft, review, 
   const tokens = useMemo(() => getTokens(file), [file]);
 
   return (
-    <article className="scroll-mt-24 overflow-hidden rounded-lg bg-white shadow" id={anchorId}>
-      <button
-        className="flex w-full items-center justify-between border-b border-slate-200 px-4 py-3 text-left font-mono text-sm font-semibold"
-        onClick={() => {
-          setIsCollapsed((current) => !current);
-        }}
-        type="button"
-      >
-        <span>{filePath}</span>
-        <span className="font-sans text-xs text-slate-500">
-          {isCollapsed ? "Expand" : "Collapse"}
-        </span>
-      </button>
+    <article className="scroll-mt-24 rounded-lg bg-white shadow" id={anchorId}>
+      {renderFileHeader(filePath, isCollapsed, () => {
+        setIsCollapsed((current) => !current);
+      })}
       {isCollapsed ? undefined : (
         <div className="overflow-x-auto text-sm">
           <Diff
             codeEvents={{
               onClick: ({ change, side }) => {
-                setSelectedLine(getSelectedLine(change, side, filePath));
+                selectLine({ change, filePath, setSelectedLine, side });
               },
             }}
             diffType={file.type}
             gutterEvents={{
               onClick: ({ change, side }) => {
-                setSelectedLine(getSelectedLine(change, side, filePath));
+                selectLine({ change, filePath, setSelectedLine, side });
               },
             }}
             hunks={file.hunks}
@@ -71,6 +75,9 @@ export const DiffFile: FC<DiffFileProps> = ({ drafts, file, onAddDraft, review, 
               drafts,
               file,
               onAddDraft,
+              onAskDraft,
+              onRemoveDraft,
+              onUpdateDraft,
               review,
               selectedLine,
               setSelectedLine,
@@ -84,10 +91,46 @@ export const DiffFile: FC<DiffFileProps> = ({ drafts, file, onAddDraft, review, 
   );
 };
 
+function renderFileHeader(filePath: string, isCollapsed: boolean, onToggle: () => void): ReactNode {
+  return (
+    <button
+      className="sticky top-20 z-20 flex w-full items-center justify-between border-b border-slate-200 bg-white px-4 py-3 text-left font-mono text-sm font-semibold shadow-sm"
+      onClick={onToggle}
+      type="button"
+    >
+      <span>{filePath}</span>
+      <span className="font-sans text-xs text-slate-500">
+        {isCollapsed ? "Expand" : "Collapse"}
+      </span>
+    </button>
+  );
+}
+
+type SelectLineOptions = {
+  change: Parameters<typeof getSelectedLine>[0];
+  filePath: string;
+  setSelectedLine: (line: SelectedLine | undefined) => void;
+  side: Parameters<typeof getSelectedLine>[1];
+};
+
+function selectLine({ change, filePath, setSelectedLine, side }: SelectLineOptions): void {
+  const line = getSelectedLine(change, side, filePath);
+
+  if (line === undefined) {
+    return;
+  }
+
+  resolveActiveComposerBeforeSwitch(line.changeKey);
+  setSelectedLine(line);
+}
+
 type WidgetOptions = {
   drafts: DraftComment[];
   file: ReviewFile;
   onAddDraft: (comment: DraftComment) => void;
+  onAskDraft: (comment: DraftComment) => Promise<void>;
+  onRemoveDraft: (draftId: string) => void;
+  onUpdateDraft: (draft: DraftComment) => void;
   review: ReviewRecord;
   selectedLine: SelectedLine | undefined;
   setSelectedLine: (line: SelectedLine | undefined) => void;
@@ -104,7 +147,7 @@ function getWidgets(options: WidgetOptions): Record<string, ReactNode> {
 }
 
 function getSelectedLineWidget(options: WidgetOptions): ReactNode {
-  const { onAddDraft, selectedLine, setSelectedLine } = options;
+  const { onAddDraft, onAskDraft, selectedLine, setSelectedLine } = options;
 
   if (selectedLine === undefined) {
     return undefined;
@@ -118,11 +161,16 @@ function getSelectedLineWidget(options: WidgetOptions): ReactNode {
         onCancel={() => {
           setSelectedLine(undefined);
         }}
+        onAsk={async (comment) => {
+          await onAskDraft(comment);
+          setSelectedLine(undefined);
+        }}
         onSubmit={(comment) => {
           onAddDraft(comment);
           setSelectedLine(undefined);
         }}
         side={selectedLine.side}
+        switchKey={selectedLine.changeKey}
       />
     </div>
   );

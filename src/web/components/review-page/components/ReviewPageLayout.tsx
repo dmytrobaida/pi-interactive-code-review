@@ -8,7 +8,10 @@ import { ReviewSidebar } from "./ReviewSidebar.js";
 
 type ReviewPageLayoutProps = {
   addDraft: (draft: DraftComment) => void;
+  askDraft: (draft: DraftComment) => Promise<void>;
   drafts: DraftComment[];
+  removeDraft: (draftId: string) => void;
+  updateDraft: (draft: DraftComment) => void;
   discussionReview: ReviewRecord;
   fileMetrics: FileReviewMetrics[];
   globalStats: DiffStats;
@@ -22,8 +25,11 @@ type ReviewPageLayoutProps = {
  */
 export const ReviewPageLayout: FC<ReviewPageLayoutProps> = ({
   addDraft,
+  askDraft,
   drafts,
   discussionReview,
+  removeDraft,
+  updateDraft,
   fileMetrics,
   globalStats,
   viewType,
@@ -34,6 +40,9 @@ export const ReviewPageLayout: FC<ReviewPageLayoutProps> = ({
       drafts={drafts}
       files={fileMetrics.map((file) => file.file)}
       onAddDraft={addDraft}
+      onAskDraft={askDraft}
+      onRemoveDraft={removeDraft}
+      onUpdateDraft={updateDraft}
       review={discussionReview}
       viewType={viewType}
     />

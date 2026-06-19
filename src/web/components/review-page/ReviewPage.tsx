@@ -38,6 +38,7 @@ export const ReviewPage: FC<ReviewPageProps> = ({
   onReload,
   review,
   settings,
+  // eslint-disable-next-line max-lines-per-function -- Keeping the page composition in one component is clearer than splitting prop wiring.
 }) => {
   const state = useReviewPageState({
     drafts,
@@ -68,10 +69,13 @@ export const ReviewPage: FC<ReviewPageProps> = ({
       />
       <ReviewPageLayout
         addDraft={state.addDraft}
+        askDraft={state.askDraft}
         drafts={drafts}
         discussionReview={state.discussionReview}
         fileMetrics={state.fileMetrics}
         globalStats={state.globalStats}
+        removeDraft={state.removeDraft}
+        updateDraft={state.updateDraft}
         viewType={state.viewType}
       />
       <ReviewActionModal

@@ -1,5 +1,5 @@
 import type { FC, ReactNode, WheelEvent } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { FileReviewMetrics } from "./reviewMetrics.js";
 
@@ -21,7 +21,10 @@ type TreeNode = {
  */
 export const FileExplorer: FC<FileExplorerProps> = ({ files }) => {
   const tree = useMemo(() => buildFileTree(files), [files]);
+  const [activeAnchorId, setActiveAnchorId] = useState<string>();
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => new Set());
+
+  useActiveFileObserver(files, setActiveAnchorId);
 
   const toggle = (path: string): void => {
     setCollapsedPaths((current) => {
@@ -46,7 +49,9 @@ export const FileExplorer: FC<FileExplorerProps> = ({ files }) => {
     >
       <h2 className="font-semibold">Files</h2>
       <nav className="space-y-1 text-sm">
-        {[...tree.children.values()].map((node) => renderTreeNode(node, collapsedPaths, toggle, 0))}
+        {[...tree.children.values()].map((node) =>
+          renderTreeNode(node, collapsedPaths, toggle, activeAnchorId, 0),
+        )}
       </nav>
     </aside>
   );
@@ -56,10 +61,11 @@ function renderTreeNode(
   node: TreeNode,
   collapsedPaths: Set<string>,
   toggle: (path: string) => void,
+  activeAnchorId: string | undefined,
   depth: number,
 ): ReactNode {
   if (node.file !== undefined) {
-    return renderFileNode(node.file, depth);
+    return renderFileNode(node.file, activeAnchorId, depth);
   }
 
   const isCollapsed = collapsedPaths.has(node.path);
@@ -85,7 +91,7 @@ function renderTreeNode(
       {isCollapsed ? undefined : (
         <div>
           {[...node.children.values()].map((child) =>
-            renderTreeNode(child, collapsedPaths, toggle, depth + 1),
+            renderTreeNode(child, collapsedPaths, toggle, activeAnchorId, depth + 1),
           )}
         </div>
       )}
@@ -93,10 +99,14 @@ function renderTreeNode(
   );
 }
 
-function renderFileNode(file: FileReviewMetrics, depth: number): ReactNode {
+function renderFileNode(
+  file: FileReviewMetrics,
+  activeAnchorId: string | undefined,
+  depth: number,
+): ReactNode {
   return (
     <a
-      className={getFileNodeClassName(file)}
+      className={getFileNodeClassName(file, activeAnchorId === file.anchorId)}
       href={`#${file.anchorId}`}
       key={file.filePath}
       style={{ paddingLeft: `${(depth * 0.75 + 0.5).toString()}rem` }}
@@ -118,14 +128,60 @@ function renderFileNode(file: FileReviewMetrics, depth: number): ReactNode {
   );
 }
 
-function getFileNodeClassName(file: FileReviewMetrics): string {
+function getFileNodeClassName(file: FileReviewMetrics, isActive: boolean): string {
   const baseClassName = "block rounded border px-2 py-1 hover:border-blue-300 hover:bg-blue-50";
 
-  if (!file.changedSinceLastReview) {
-    return `${baseClassName} border-transparent`;
+  if (isActive) {
+    return `${baseClassName} border-blue-400 bg-blue-50 ring-1 ring-blue-200`;
   }
 
-  return `${baseClassName} border-amber-300 bg-amber-50`;
+  if (file.changedSinceLastReview) {
+    return `${baseClassName} border-amber-300 bg-amber-50`;
+  }
+
+  return `${baseClassName} border-transparent`;
+}
+
+function useActiveFileObserver(
+  files: FileReviewMetrics[],
+  setActiveAnchorId: (anchorId: string | undefined) => void,
+): void {
+  useEffect(() => {
+    const visibleFiles = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            visibleFiles.add(entry.target.id);
+          } else {
+            visibleFiles.delete(entry.target.id);
+          }
+        }
+
+        setActiveAnchorId(getFirstVisibleFileId(files, visibleFiles));
+      },
+      { rootMargin: "-96px 0px -65% 0px", threshold: 0 },
+    );
+
+    for (const file of files) {
+      const element = document.getElementById(file.anchorId);
+
+      if (element !== null) {
+        observer.observe(element);
+      }
+    }
+
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [files, setActiveAnchorId]);
+}
+
+function getFirstVisibleFileId(
+  files: FileReviewMetrics[],
+  visibleFiles: Set<string>,
+): string | undefined {
+  return files.find((file) => visibleFiles.has(file.anchorId))?.anchorId;
 }
 
 function buildFileTree(files: FileReviewMetrics[]): TreeNode {

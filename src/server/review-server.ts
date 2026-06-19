@@ -16,11 +16,13 @@ export type SubmittedCommentInput = {
   side?: "old" | "new";
 };
 
+export type CommentSubmissionMode = "ask" | "review";
+
 export type ReviewServerHandlers = {
   getHistoricalReviews: (review: ReviewRecord, settings: ReviewSettings) => Promise<ReviewRecord[]>;
   getReview: () => ReviewRecord | undefined;
   getSettings: () => Promise<ReviewSettings>;
-  submitComments: (comments: SubmittedCommentInput[]) => Promise<void>;
+  submitComments: (comments: SubmittedCommentInput[], mode: CommentSubmissionMode) => Promise<void>;
   approve: () => Promise<void>;
   updateSettings: (settings: Partial<ReviewSettings>) => Promise<void>;
 };
@@ -107,7 +109,17 @@ export class ReviewServer {
       const body: unknown = await context.req.json();
       const comments = parseSubmittedComments(body);
 
-      await this.handlers.submitComments(comments);
+      await this.handlers.submitComments(comments, "review");
+      this.publish("review-updated");
+
+      return context.json({ ok: true });
+    });
+
+    app.post("/api/ask", async (context) => {
+      const body: unknown = await context.req.json();
+      const comments = parseSubmittedComments(body);
+
+      await this.handlers.submitComments(comments, "ask");
       this.publish("review-updated");
 
       return context.json({ ok: true });
