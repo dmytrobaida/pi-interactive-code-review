@@ -5,7 +5,6 @@ export type ReviewFileScope = "all" | "staged" | "unstaged" | "touched";
 export type ReviewSettings = {
   autoAskReview: boolean;
   autoOpenBrowser: boolean;
-  commentMode: "batch" | "interactive";
   diffView: "split" | "unified";
   showHistoricalDiscussions: boolean;
 };

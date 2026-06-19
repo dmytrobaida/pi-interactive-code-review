@@ -1,4 +1,4 @@
-import type { ReviewFile } from "@web/review-file.js";
+import { getReviewFilePath, type ReviewFile } from "@web/review-file.js";
 import { syntaxHighlighter } from "@web/syntaxHighlighter.js";
 import type {
   DraftComment,
@@ -39,7 +39,7 @@ export function getThreadWidgets({
   onUpdateDraft,
   review,
 }: ThreadWidgetOptions): Record<string, ReactNode> {
-  const filePath = getFilePath(file);
+  const filePath = getReviewFilePath(file);
   const resolutionsById = new Map(
     review.resolutions.map((resolution) => [resolution.id, resolution]),
   );
@@ -92,16 +92,8 @@ export function getSelectedLine(
   return { changeKey: getChangeKey(change), filePath, line, side: getCommentSide(change, side) };
 }
 
-export function getFilePath(file: ReviewFile): string {
-  if (file.newPath.length > 0 && file.newPath !== "/dev/null") {
-    return file.newPath;
-  }
-
-  return file.oldPath;
-}
-
 export function getTokens(file: ReviewFile): HunkTokens {
-  const language = getLanguage(getFilePath(file));
+  const language = getLanguage(getReviewFilePath(file));
 
   if (language === undefined) {
     return tokenize(file.hunks, {

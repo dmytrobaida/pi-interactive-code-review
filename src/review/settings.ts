@@ -6,10 +6,9 @@ import type { ReviewSettings } from "./types.js";
 const REVIEW_DIR = ".review";
 const CONFIG_FILE = "config.json";
 
-const DEFAULT_SETTINGS: ReviewSettings = {
+export const DEFAULT_SETTINGS: ReviewSettings = {
   autoAskReview: false,
   autoOpenBrowser: false,
-  commentMode: "batch",
   diffView: "split",
   showHistoricalDiscussions: true,
 };
@@ -49,11 +48,10 @@ export class SettingsStore {
   public async load(): Promise<ReviewSettings> {
     try {
       const content = await readFile(this.configPath, "utf8");
-      const parsed = JSON.parse(content) as Partial<ReviewSettings>;
 
-      return { ...DEFAULT_SETTINGS, ...parsed };
+      return parseReviewSettings(JSON.parse(content));
     } catch {
-      return DEFAULT_SETTINGS;
+      return { ...DEFAULT_SETTINGS };
     }
   }
 
@@ -75,4 +73,39 @@ export class SettingsStore {
   private get configPath(): string {
     return path.join(this.reviewDir, CONFIG_FILE);
   }
+}
+
+/**
+ * Normalizes persisted settings and ignores legacy or unknown config keys.
+ *
+ * @param value Parsed JSON value from `.review/config.json`.
+ * @returns Complete settings object using defaults for absent or invalid values.
+ */
+export function parseReviewSettings(value: unknown): ReviewSettings {
+  if (!isRecord(value)) {
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  return {
+    autoAskReview:
+      typeof value.autoAskReview === "boolean"
+        ? value.autoAskReview
+        : DEFAULT_SETTINGS.autoAskReview,
+    autoOpenBrowser:
+      typeof value.autoOpenBrowser === "boolean"
+        ? value.autoOpenBrowser
+        : DEFAULT_SETTINGS.autoOpenBrowser,
+    diffView:
+      value.diffView === "split" || value.diffView === "unified"
+        ? value.diffView
+        : DEFAULT_SETTINGS.diffView,
+    showHistoricalDiscussions:
+      typeof value.showHistoricalDiscussions === "boolean"
+        ? value.showHistoricalDiscussions
+        : DEFAULT_SETTINGS.showHistoricalDiscussions,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }

@@ -228,6 +228,14 @@ function parseSettingsUpdate(body: unknown): Partial<ReviewSettings> {
 
   const settings: Partial<ReviewSettings> = {};
 
+  if (typeof body.autoAskReview === "boolean") {
+    settings.autoAskReview = body.autoAskReview;
+  }
+
+  if (typeof body.autoOpenBrowser === "boolean") {
+    settings.autoOpenBrowser = body.autoOpenBrowser;
+  }
+
   if (body.diffView === "split" || body.diffView === "unified") {
     settings.diffView = body.diffView;
   }
@@ -250,11 +258,35 @@ function parseSubmittedComments(body: unknown): SubmittedCommentInput[] {
     return [];
   }
 
-  return body.comments.filter(isSubmittedComment);
+  return body.comments.flatMap(parseSubmittedComment);
 }
 
-function isSubmittedComment(value: unknown): value is SubmittedCommentInput {
-  return isRecord(value) && typeof value.body === "string";
+function parseSubmittedComment(value: unknown): SubmittedCommentInput[] {
+  if (!isRecord(value) || typeof value.body !== "string") {
+    return [];
+  }
+
+  const body = value.body.trim();
+
+  if (body.length === 0) {
+    return [];
+  }
+
+  const comment: SubmittedCommentInput = { body };
+
+  if (typeof value.filePath === "string" && value.filePath.length > 0) {
+    comment.filePath = value.filePath;
+  }
+
+  if (typeof value.line === "number" && Number.isFinite(value.line)) {
+    comment.line = value.line;
+  }
+
+  if (value.side === "old" || value.side === "new") {
+    comment.side = value.side;
+  }
+
+  return [comment];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

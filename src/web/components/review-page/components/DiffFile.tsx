@@ -1,4 +1,4 @@
-import type { ReviewFile } from "@web/review-file.js";
+import { getReviewFilePath, type ReviewFile } from "@web/review-file.js";
 import type { DraftComment, ReviewRecord, ReviewSettings } from "@web/types.js";
 import type { FC, MouseEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -7,7 +7,6 @@ import { Diff, Hunk, isDelete } from "react-diff-view";
 
 import { resolveActiveComposerBeforeSwitch } from "./composerSwitch.js";
 import {
-  getFilePath,
   getSelectedLine,
   getThreadWidgets,
   getTokens,
@@ -41,7 +40,7 @@ export const DiffFile: FC<DiffFileProps> = ({
   review,
   viewType,
 }) => {
-  const filePath = getFilePath(file);
+  const filePath = getReviewFilePath(file);
   const anchorId = getFileAnchorId(file);
   const [selectedLine, setSelectedLine] = useState<SelectedLine>();
   const [isCollapsed, setIsCollapsed] = useState(isCollapsedByDefault(filePath));

@@ -74,12 +74,6 @@ export function useReviewPageState(options: ReviewPageStateOptions): ReviewPageS
   };
 
   const addDraft = (draft: DraftComment): void => {
-    if (options.settings.commentMode === "interactive") {
-      void askDraft(draft);
-
-      return;
-    }
-
     options.onDraftsChange((current) => [...current, draft]);
   };
 

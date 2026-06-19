@@ -1,7 +1,8 @@
+import { getReviewFilePath } from "@web/review-file.js";
 import { getChangeKey, parseDiff } from "react-diff-view";
 import { describe, expect, it } from "vitest";
 
-import { getFilePath, getSelectedLine, getThreadWidgets } from "./diffFileHelpers.js";
+import { getSelectedLine, getThreadWidgets } from "./diffFileHelpers.js";
 
 const addedFileDiff = `diff --git a/src/new.ts b/src/new.ts
 new file mode 100644
@@ -16,14 +17,14 @@ describe("diffFileHelpers", () => {
   it("uses the non-dev-null path for added files", () => {
     const [file] = parseDiff(addedFileDiff);
 
-    expect(getFilePath(file)).toBe("src/new.ts");
+    expect(getReviewFilePath(file)).toBe("src/new.ts");
   });
 
   it("maps a clicked inserted change to a new-side line comment location", () => {
     const [file] = parseDiff(addedFileDiff);
     const [change] = file.hunks[0].changes;
 
-    expect(getSelectedLine(change, "new", getFilePath(file))).toMatchObject({
+    expect(getSelectedLine(change, "new", getReviewFilePath(file))).toMatchObject({
       filePath: "src/new.ts",
       line: 1,
       side: "new",

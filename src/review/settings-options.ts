@@ -10,7 +10,6 @@ export function formatSettingsOptions(settings: ReviewSettings): string[] {
   return [
     `autoAskReview: ${String(settings.autoAskReview)}`,
     `autoOpenBrowser: ${String(settings.autoOpenBrowser)}`,
-    `commentMode: ${settings.commentMode}`,
     `diffView: ${settings.diffView}`,
     `showHistoricalDiscussions: ${String(settings.showHistoricalDiscussions)}`,
   ];
@@ -27,8 +26,6 @@ export function toggleSelectedSetting(settings: ReviewSettings, choice: string):
     settings.autoAskReview = !settings.autoAskReview;
   } else if (choice.startsWith("autoOpenBrowser")) {
     settings.autoOpenBrowser = !settings.autoOpenBrowser;
-  } else if (choice.startsWith("commentMode")) {
-    settings.commentMode = settings.commentMode === "batch" ? "interactive" : "batch";
   } else if (choice.startsWith("diffView")) {
     settings.diffView = settings.diffView === "split" ? "unified" : "split";
   } else if (choice.startsWith("showHistoricalDiscussions")) {
