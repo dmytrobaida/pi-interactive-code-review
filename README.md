@@ -4,6 +4,8 @@ Pi extension for reviewing code produced by an AI coding agent before you accept
 
 This package is designed for local AI-agent review workflows. It is not a replacement for hosted pull requests; it gives you a lightweight review loop while working inside Pi.
 
+![Interactive code review files page](docs/assets/review-files-page.png)
+
 ## When to use it
 
 Use this extension when you want to:

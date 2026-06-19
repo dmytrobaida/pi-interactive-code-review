@@ -7,12 +7,16 @@ import type {
 } from "./types.js";
 
 function getApiUrl(path: string): string {
-  if (window.location.protocol === "http:" && window.location.hostname.length > 0) {
-    return new URL(path, window.location.origin).toString();
+  const { hostname, port, protocol } = window.location;
+
+  if ((protocol === "http:" || protocol === "https:") && hostname.length > 0) {
+    const host = port.length > 0 ? `${hostname}:${port}` : hostname;
+
+    return new URL(path, `${protocol}//${host}`).toString();
   }
 
-  if (window.location.port.length > 0) {
-    return `http://127.0.0.1:${window.location.port}${path}`;
+  if (port.length > 0) {
+    return `http://127.0.0.1:${port}${path}`;
   }
 
   return path;
